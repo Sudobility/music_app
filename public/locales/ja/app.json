@@ -1573,6 +1573,8 @@
     "themeSystem": "システム",
     "developerMode": "開発者モード",
     "scoreLabel": "スコア",
+    "claudeLabel": "AI アシスタント",
+    "claudeDescription": "Claude から {{product}} を使う",
     "scoreDescription": "音符の綴り方と開発者ツール",
     "pitchDisplay": "音高の表示",
     "pitchDisplayHelp": "移調楽器は、奏者向けに記譜された音高で表示するか、鳴る音で表示できます。",

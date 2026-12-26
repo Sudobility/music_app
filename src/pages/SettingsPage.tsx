@@ -17,7 +17,9 @@ import { Card, CardContent, Stack, Switch, Text } from '@sudobility/components';
 import { GlobalSettingsPage, type SettingsSectionConfig } from '@sudobility/building_blocks';
 import { useSetPageConfig } from '@/hooks/usePageConfig';
 import { useAppStore } from '@/app-library';
-import { MusicalNoteIcon } from '@heroicons/react/24/outline';
+import { McpConnectPage } from '@sudobility/mcp_pages';
+import { MusicalNoteIcon, SparklesIcon } from '@heroicons/react/24/outline';
+import { CONSTANTS } from '@/config/constants';
 import type { EditorStoreApi, FontSize } from '@/app-library';
 
 export type SettingsPageProps = { store?: EditorStoreApi };
@@ -79,6 +81,17 @@ export default function SettingsPage({ store = useAppStore }: SettingsPageProps)
             </Card>
           </Stack>
         ),
+      },
+      // The Claude plugin download: the skills plus a connection to
+      // music_api's own MCP server (`GET <API_URL>/mcp/plugin.zip`). Needs no
+      // account — the download carries no credential; approving a connection
+      // is `OAuthAuthorizePage`.
+      {
+        id: 'claude',
+        icon: SparklesIcon,
+        label: t('settings.claudeLabel'),
+        description: t('settings.claudeDescription', { product: CONSTANTS.APP_NAME }),
+        content: <McpConnectPage apiUrl={CONSTANTS.API_URL} productName={CONSTANTS.APP_NAME} />,
       },
     ],
     [t, pitchDisplay, developerMode, store],

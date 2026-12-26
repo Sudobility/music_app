@@ -116,6 +116,37 @@ describe('AppRouter', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/zh/404'));
   });
 
+  it('keeps the MCP approval page at "/oauth/authorize", outside the language prefix', async () => {
+    // music_api redirects the browser to this fixed URL. Read as `/:lang` it
+    // would be an unknown language and be redirected, losing `request_id`.
+    const store = makeStore();
+    // The package asks the API about the request; no API in a unit test.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 404 })),
+    );
+    window.history.pushState({}, '', '/oauth/authorize?request_id=req_1');
+    try {
+      const { container } = render(
+        withQueryClient(
+          <AuthProvider>
+            <AppRouter store={store} />
+          </AuthProvider>,
+        ),
+      );
+
+      // The lazy page has replaced the loading fallback with its own card.
+      await waitFor(
+        () => expect(container.querySelector('.max-w-md')).not.toBeNull(),
+        ROUTE_CHANGE,
+      );
+      expect(window.location.pathname).toBe('/oauth/authorize');
+      expect(window.location.search).toBe('?request_id=req_1');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders the dashboard at "/en/projects"', async () => {
     const store = makeStore();
     window.history.pushState({}, '', '/en/projects');

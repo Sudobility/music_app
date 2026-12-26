@@ -43,10 +43,14 @@ describe('App', () => {
   it('renders the home page once signed in (fake auth resolves immediately)', async () => {
     const { store } = setup();
     render(<App store={store} />);
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Source code for music' })).toBeInTheDocument(),
+    // First render in the file loads the lazy home route cold; on a busy
+    // machine that outlasts waitFor's default 1 s.
+    await waitFor(
+      () =>
+        expect(screen.getByRole('heading', { name: 'Source code for music' })).toBeInTheDocument(),
+      { timeout: 15_000 },
     );
-  });
+  }, 20_000);
 
   /** Replaces the fake auth backend with one that reports nobody signed in. */
   function signOut(): void {

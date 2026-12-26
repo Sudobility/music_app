@@ -1573,6 +1573,8 @@
     "themeSystem": "System",
     "developerMode": "Utvecklarläge",
     "scoreLabel": "Partitur",
+    "claudeLabel": "AI-assistenter",
+    "claudeDescription": "Använd {{product}} från Claude",
     "scoreDescription": "Hur noter stavas, och utvecklarverktyg",
     "pitchDisplay": "Tonhöjdsvisning",
     "pitchDisplayHelp": "Transponerande instrument kan visa tonhöjden som den noteras för spelaren, eller som den klingar.",

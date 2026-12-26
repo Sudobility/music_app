@@ -1573,6 +1573,8 @@
     "themeSystem": "Hệ thống",
     "developerMode": "Chế độ nhà phát triển",
     "scoreLabel": "Bản nhạc",
+    "claudeLabel": "Trợ lý AI",
+    "claudeDescription": "Dùng {{product}} từ Claude",
     "scoreDescription": "Cách các nốt được ghi, và các công cụ nhà phát triển",
     "pitchDisplay": "Hiển thị cao độ",
     "pitchDisplayHelp": "Các nhạc cụ dịch giọng có thể hiển thị cao độ như viết cho người chơi, hoặc như nó vang.",

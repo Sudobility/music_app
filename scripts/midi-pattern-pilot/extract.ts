@@ -3,6 +3,7 @@ import { constants, openSync, closeSync, fstatSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { decodeMidi } from '../../../music_codecs/src/midi/decode';
+import { measureTrackRoles } from './inventory-features';
 
 type Input = { path: string; size: number; mtime: number; source: string };
 type Note = ReturnType<typeof decodeMidi>['tracks'][number]['notes'][number];
@@ -25,6 +26,8 @@ const shard = Number(process.argv[3] ?? 0);
 const shards = Number(process.argv[4] ?? 1);
 const byteLimit = Number(process.env.MOOSIAC_MIDI_MAX_BYTES ?? 2_097_152);
 const corpusMode = process.env.MOOSIAC_MIDI_CORPUS === '1';
+const patternMode = process.env.MOOSIAC_MIDI_PATTERNS === '1';
+const fullProfiles = process.env.MOOSIAC_MIDI_FULL_PROFILES === '1';
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 
 function standardMidi(bytes: Buffer): Buffer {
@@ -122,6 +125,7 @@ function decodeIndependentSequences(
     kitNotes,
     meter: null,
     observations: null,
+    ...(fullProfiles ? { profileStatus: 'no shared musical grid' } : {}),
   };
 }
 
@@ -212,6 +216,7 @@ function extract(row: Input) {
         ppq,
         duration,
         row.source.startsWith('Toontrack/') || row.source === 'BFD',
+        patternMode && kit.length ? bass : [],
       )
     : null;
   return {
@@ -238,6 +243,7 @@ function extract(row: Input) {
     bpm: midi.header.tempos.find((event) => event.ticks === 0)?.bpm ?? null,
     quarterNotes: duration / ppq,
     observations,
+    ...(fullProfiles ? { roleFeatures: measureTrackRoles(tracks, ppq) } : {}),
     ...(corpusMode
       ? {
           notes: tracks.reduce((count, track) => count + track.notes.length, 0),
@@ -294,7 +300,7 @@ function measureBass(notes: Note[], ppq: number, duration: number) {
   };
 }
 
-function measureKit(notes: Note[], ppq: number, duration: number, packClip: boolean) {
+function measureKit(notes: Note[], ppq: number, duration: number, packClip: boolean, bass: Note[]) {
   const quarterNotes = duration / ppq;
   // Raw decoded tracks end at the final note release. A short pack clip may
   // end in silence. Include its first bar when it reaches at least beat three.
@@ -308,12 +314,31 @@ function measureKit(notes: Note[], ppq: number, duration: number, packClip: bool
   const active = bars.filter((notes) => notes.length >= 3);
   if (!active.length) return null;
   const sums: Record<string, number> = {};
+  const profiles: Record<
+    string,
+    {
+      bars: number;
+      hits: Record<string, number>;
+      bassBars: number;
+      bassAttacks: number;
+      pairedAttacks: number;
+    }
+  > = {};
+  const bassByBar = new Map<number, Set<number>>();
+  for (const note of bass) {
+    const bar = Math.floor((note.ticks / ppq + 0.04) / 4);
+    const onsets = bassByBar.get(bar) ?? new Set<number>();
+    onsets.add(Math.round((note.ticks * 480) / ppq - 1920 * bar));
+    bassByBar.set(bar, onsets);
+  }
   const add = (key: string, count = 1) => {
     sums[key] = (sums[key] ?? 0) + count;
   };
-  for (const bar of active) {
+  for (const [barIndex, bar] of bars.entries()) {
+    if (bar.length < 3) continue;
     const has = new Set<string>();
     const kickBeats = new Set<number>();
+    const accentedSnare = new Set<number>();
     for (const note of bar) {
       const drum = drums[note.midi];
       if (!drum) continue;
@@ -330,6 +355,12 @@ function measureKit(notes: Note[], ppq: number, duration: number, packClip: bool
       if (drum === 'kick' && Math.abs(offset - Math.round(offset)) <= 0.06) kickBeats.add(beat);
       if (drum === 'snare' && (velocity <= 50 || velocity >= 85)) {
         has.add(velocity <= 50 ? 'quietSnare' : 'loudSnare');
+      }
+      if (drum === 'snare' && velocity >= 55 && Math.abs(offset - Math.round(offset)) <= 0.06) {
+        accentedSnare.add(beat);
+      }
+      if ((drum === 'hat' || drum === 'ride') && swung) {
+        has.add(`${drum}Swing${Math.floor(offset)}`);
       }
       if (drum === 'hat' && grid && nearest % 2 === 1) has.add('hatSixteenth');
       if (drum === 'ride' && swung && [1, 3].includes(Math.floor(offset))) has.add('rideSwing24');
@@ -349,8 +380,73 @@ function measureKit(notes: Note[], ppq: number, duration: number, packClip: bool
     }
     add('hits', bar.length);
     for (const key of has) add(key);
+    if (patternMode && bar.filter((note) => drums[note.midi]).length >= bar.length / 2) {
+      const openOffbeats = [2, 6, 10, 14].filter((index) => has.has(`openHat${index}`)).length;
+      const hatsOff = [2, 6, 10, 14].filter((index) => has.has(`hat${index}`)).length;
+      const swungCymbals = [0, 1, 2, 3].filter(
+        (index) => has.has(`hatSwing${index}`) || has.has(`rideSwing${index}`),
+      ).length;
+      const syncopatedKick = [2, 6, 10, 14].some((index) => has.has(`kick${index}`));
+      let category: string | null;
+      if (has.has('fourKick')) {
+        category = openOffbeats >= 2 ? 'openHatFour' : 'four';
+      } else if (has.has('swingRide')) {
+        category = 'swingRide';
+      } else if (kickBeats.size === 1 && kickBeats.has(2) && accentedSnare.has(2) && hatsOff >= 2) {
+        category = 'oneDrop';
+      } else if (
+        has.has('kick0') &&
+        accentedSnare.has(2) &&
+        !accentedSnare.has(1) &&
+        !accentedSnare.has(3)
+      ) {
+        category = 'halfTime';
+      } else if (has.has('backbeat24') && has.has('kick0')) {
+        category =
+          swungCymbals >= 2
+            ? 'shuffle'
+            : has.has('hatSixteenth')
+              ? 'sixteenthBackbeat'
+              : syncopatedKick && !has.has('kick8')
+                ? 'brokenBackbeat'
+                : has.has('kick8') && !syncopatedKick
+                  ? 'twoBeatBackbeat'
+                  : 'backbeat';
+      } else {
+        category = null;
+      }
+      if (category) {
+        const profile = (profiles[category] ??= {
+          bars: 0,
+          hits: {},
+          bassBars: 0,
+          bassAttacks: 0,
+          pairedAttacks: 0,
+        });
+        profile.bars += 1;
+        const bassStarts = bassByBar.get(barIndex);
+        if (bassStarts?.size) {
+          const kickStarts = bar
+            .filter((note) => drums[note.midi] === 'kick')
+            .map((note) => (note.ticks * 480) / ppq - 1920 * barIndex);
+          profile.bassBars += 1;
+          profile.bassAttacks += bassStarts.size;
+          profile.pairedAttacks += [...bassStarts].filter((onset) =>
+            kickStarts.some((kick) => Math.abs(kick - onset) <= 30),
+          ).length;
+        }
+        for (const key of has) {
+          if (
+            /^(kick|snare|hat|openHat|pedal|ride)\d+$/.test(key) ||
+            /^(hat|ride)Swing[0-3]$/.test(key)
+          ) {
+            profile.hits[key] = (profile.hits[key] ?? 0) + 1;
+          }
+        }
+      }
+    }
   }
-  return { bars: active.length, sums };
+  return { bars: active.length, sums, ...(patternMode ? { profiles } : {}) };
 }
 
 for (const [index, row] of manifest.sample.entries()) {

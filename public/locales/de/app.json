@@ -1573,6 +1573,8 @@
     "themeSystem": "System",
     "developerMode": "Entwicklermodus",
     "scoreLabel": "Partitur",
+    "claudeLabel": "KI-Assistenten",
+    "claudeDescription": "{{product}} mit Claude verwenden",
     "scoreDescription": "Wie Noten geschrieben werden, und Entwicklerwerkzeuge",
     "pitchDisplay": "Tonhöhenanzeige",
     "pitchDisplayHelp": "Transponierende Instrumente können die Tonhöhe so anzeigen, wie sie für den Spieler notiert ist, oder wie sie klingt.",

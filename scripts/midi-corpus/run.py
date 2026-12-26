@@ -46,9 +46,10 @@ def run(database, workers, chunk, timeout):
     with sqlite3.connect(database, timeout=60) as db, ThreadPoolExecutor(workers) as pool:
         root = db.execute("SELECT value FROM metadata WHERE key='root'").fetchone()[0]
         version = db.execute("SELECT value FROM metadata WHERE key='result_version'").fetchone()
-        if version and version[0] != "corpus-v1":
+        expected_version = "corpus-profiles-v2" if os.environ.get("MOOSIAC_MIDI_FULL_PROFILES") == "1" else "corpus-v1"
+        if version and version[0] != expected_version:
             raise SystemExit("Extractor version differs from the existing results")
-        db.execute("INSERT OR IGNORE INTO metadata VALUES ('result_version','corpus-v1')")
+        db.execute("INSERT OR IGNORE INTO metadata VALUES ('result_version',?)", (expected_version,))
         db.execute("""UPDATE files SET result='{"error":"byte limit exceeded"}'
                       WHERE kind='midi' AND available=1 AND result IS NULL AND size>?""", (MAX_BYTES,))
         db.commit()

@@ -4,13 +4,13 @@ The 2,000-file sample supports the **beat-one kick and snare backbeat** already 
 
 ## Coverage
 
-| Group | Candidate paths in selected folders | Sampled | Decoded | Distinct MIDI bytes | Estimated families |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Funk | 3,827 | 800 | 733 | 627 | 209 |
-| Jazz | 3,246 | 800 | 799 | 721 | 241 |
-| Blues | 189 | 189 | 189 | 155 | 39 |
-| Controls | 3,383 | 211 | 211 | 211 | 175 |
-| **Total** | **10,645** | **2,000** | **1,932** | **1,707** | **657** |
+| Group     | Candidate paths in selected folders |   Sampled |   Decoded | Distinct MIDI bytes | Estimated families |
+| --------- | ----------------------------------: | --------: | --------: | ------------------: | -----------------: |
+| Funk      |                               3,827 |       800 |       733 |                 627 |                209 |
+| Jazz      |                               3,246 |       800 |       799 |                 721 |                241 |
+| Blues     |                                 189 |       189 |       189 |                 155 |                 39 |
+| Controls  |                               3,383 |       211 |       211 |                 211 |                175 |
+| **Total** |                          **10,645** | **2,000** | **1,932** |           **1,707** |            **657** |
 
 The 11 unused blues slots went to controls. Totals for distinct files and families account for overlaps across groups. The input sample was about 23 MB. Two Bun processes completed the final decode and extraction in about 1.5 seconds on this machine, with files already available locally. That timing does not include iCloud downloads or predict throughput for the full library.
 
@@ -26,26 +26,26 @@ Of the 68 failures, 67 lacked a valid MIDI signature and one had no notes. Sixty
 
 Percentages are **average within-family shares of eligible bars**. Each family gets equal weight. Path labels determine style. The primary view uses General MIDI channel 10 and recognizable kit-note numbers. Named fills are excluded here, but some fills within full songs will remain. An eligible bar contains at least three drum hits. An eligible file has at least half its hits mapped to the drum roles measured here.
 
-| Trait | Funk, 78 families | Jazz, 78 families | Controls, 53 families |
-| --- | ---: | ---: | ---: |
-| Kick on beat one | 91% | 75% | 84% |
-| Snare on both beats two and four | 77% | 50% | 49% |
-| At least one closed hi-hat on an odd sixteenth | 58% | 21% | 18% |
-| Both a quiet and a loud snare hit in the bar | 34% | 8% | 35% |
-| Odd-sixteenth hi-hat and snare contrast in the same bar | 25% | 3% | 7% |
-| Kick on all four beats | 6% | 18% | 17% |
-| Ride on all four beats plus a swung offbeat after beat two or four | 0% | 7% | 2% |
-| Pedal hi-hat on both beats two and four | 6% | 11% | 6% |
+| Trait                                                              | Funk, 78 families | Jazz, 78 families | Controls, 53 families |
+| ------------------------------------------------------------------ | ----------------: | ----------------: | --------------------: |
+| Kick on beat one                                                   |               91% |               75% |                   84% |
+| Snare on both beats two and four                                   |               77% |               50% |                   49% |
+| At least one closed hi-hat on an odd sixteenth                     |               58% |               21% |                   18% |
+| Both a quiet and a loud snare hit in the bar                       |               34% |                8% |                   35% |
+| Odd-sixteenth hi-hat and snare contrast in the same bar            |               25% |                3% |                    7% |
+| Kick on all four beats                                             |                6% |               18% |                   17% |
+| Ride on all four beats plus a swung offbeat after beat two or four |                0% |                7% |                    2% |
+| Pedal hi-hat on both beats two and four                            |                6% |               11% |                    6% |
 
 Onset comparisons use a tolerance of 0.06 quarter notes. Quiet means MIDI velocity 50 or below and loud means 85 or above. This is a velocity contrast measure. It does not identify a ghost-note articulation or determine whether a note is musically accented.
 
-| Existing `music_api` groove | Assessment |
-| --- | --- |
-| Funk · **on the one** | The beat-one kick and snare backbeat recur on 88% and 85% of held-out bars by family average. Removing the largest group, the rhythm templates, gave 93% and 70%. The kick downbeat also recurs in the controls. These results support the existing anchors without validating its full kick and hat placements. |
-| Funk · **sixteenth funk with ghost notes** | The sixteenth-hat proxy rose to 70% in held-out families. Snare contrast was 5% in rhythm templates, 78% in BFD and 86% in the small GM-channel Toontrack funk subset. The two traits co-occur, with substantial source variation. The fixed ghost-note count and exact velocity range remain unverified. |
-| Funk · **half-time shuffle** and **disco-funk** | Snare on beat three alone appeared in 2% of primary bars and four-on-the-floor kick in 6%. The sample pooled all funk variants. These figures cannot estimate the prevalence of either trait within a dedicated shuffle or disco-funk subset. |
-| Jazz · **walking bass with swing ride** and **two-feel** | The strict swing-ride proxy was 7% overall and 7% held out. The jazz-song collection supplied 71 of 78 families. Removing it leaves seven families with 27% swing ride. Bass was outside this drum comparison, so the audit cannot distinguish walking bass from two-feel. |
-| Jazz · **straight-eight Latin jazz** and **brush ballad** | Some straight ride offbeats were measurable. The sample did not isolate Latin-tagged playing or verify brush articulations. Evidence is insufficient for a revision. |
+| Existing `music_api` groove                               | Assessment                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Funk · **on the one**                                     | The beat-one kick and snare backbeat recur on 88% and 85% of held-out bars by family average. Removing the largest group, the rhythm templates, gave 93% and 70%. The kick downbeat also recurs in the controls. These results support the existing anchors without validating its full kick and hat placements. |
+| Funk · **sixteenth funk with ghost notes**                | The sixteenth-hat proxy rose to 70% in held-out families. Snare contrast was 5% in rhythm templates, 78% in BFD and 86% in the small GM-channel Toontrack funk subset. The two traits co-occur, with substantial source variation. The fixed ghost-note count and exact velocity range remain unverified.        |
+| Funk · **half-time shuffle** and **disco-funk**           | Snare on beat three alone appeared in 2% of primary bars and four-on-the-floor kick in 6%. The sample pooled all funk variants. These figures cannot estimate the prevalence of either trait within a dedicated shuffle or disco-funk subset.                                                                    |
+| Jazz · **walking bass with swing ride** and **two-feel**  | The strict swing-ride proxy was 7% overall and 7% held out. The jazz-song collection supplied 71 of 78 families. Removing it leaves seven families with 27% swing ride. Bass was outside this drum comparison, so the audit cannot distinguish walking bass from two-feel.                                       |
+| Jazz · **straight-eight Latin jazz** and **brush ballad** | Some straight ride offbeats were measurable. The sample did not isolate Latin-tagged playing or verify brush articulations. Evidence is insufficient for a revision.                                                                                                                                             |
 
 The primary view contains 499 funk bars, 7,840 jazz bars and 340 control bars after event deduplication. The 19 held-out funk families and 20 held-out jazz families contributed 125 and 2,167 bars respectively. Named fills yielded only nine funk and three jazz families on GM channel 10, too few for new fill rules.
 
@@ -71,11 +71,11 @@ Of the 893 candidate vendor-kit tracks, 892 were on MIDI channel 1 and one was o
 
 A separate seeded sample reviewed 90 files from clearly labeled BFD and Toontrack folders. Eighty-four decoded successfully, all with a 4/4 time signature and distinct byte hashes. The six failures were skipped. File counts in the table refer to successfully decoded files.
 
-| Picker addition | Corpus evidence | Preset decision |
-| --- | --- | --- |
-| Drum and Bass | 25 clips from the Drum N Bass Modular and BFD D+B folders. All declare 120 BPM. The export metadata alone provides weak evidence of the intended playback tempo. | An authored 174 BPM preset with syncopated breaks, sub-bass and a half-time option. |
-| Speed Garage | 30 clips from the Speed Garage folder. Tempo metadata spans 130–135 BPM. | A 132 BPM preset with both a four-beat club pulse and a skipping kick option. |
-| Breakbeat House | 10 clips specifically labeled Breakbeat House declare 132–146 BPM. The comparison included 19 additional clips from generic breakbeat and retrobreaks folders. | A 136 BPM preset with broken kicks and snare backbeats. The existing House preset keeps its four-on-the-floor default. |
+| Picker addition | Corpus evidence                                                                                                                                                  | Preset decision                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Drum and Bass   | 25 clips from the Drum N Bass Modular and BFD D+B folders. All declare 120 BPM. The export metadata alone provides weak evidence of the intended playback tempo. | An authored 174 BPM preset with syncopated breaks, sub-bass and a half-time option.                                    |
+| Speed Garage    | 30 clips from the Speed Garage folder. Tempo metadata spans 130–135 BPM.                                                                                         | A 132 BPM preset with both a four-beat club pulse and a skipping kick option.                                          |
+| Breakbeat House | 10 clips specifically labeled Breakbeat House declare 132–146 BPM. The comparison included 19 additional clips from generic breakbeat and retrobreaks folders.   | A 136 BPM preset with broken kicks and snare backbeats. The existing House preset keeps its four-on-the-floor default. |
 
 These are separate Electronic picker entries. Their groove variants are authored settings. The spot check confirmed the source labels, header information and coverage. It did not estimate representative note sequences or validate vendor articulations.
 

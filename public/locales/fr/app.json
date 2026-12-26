@@ -1573,6 +1573,8 @@
     "themeSystem": "Système",
     "developerMode": "Mode développeur",
     "scoreLabel": "Partition",
+    "claudeLabel": "Assistants IA",
+    "claudeDescription": "Utiliser {{product}} depuis Claude",
     "scoreDescription": "Comment les notes sont orthographiées, et les outils développeur",
     "pitchDisplay": "Affichage de la hauteur",
     "pitchDisplayHelp": "Les instruments transpositeurs peuvent afficher la hauteur telle qu'elle est écrite pour l'interprète, ou telle qu'elle sonne.",

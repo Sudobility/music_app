@@ -2,6 +2,8 @@
 
 The completed 2,000-file pilot is documented in [MIDI genre-pattern pilot results](patterns-pilot.md).
 The subsequent collection-wide run is documented in [Full MIDI corpus analysis](patterns-full-corpus.md).
+The generator integration is documented in [Using the MIDI corpus in generation](patterns-generation.md).
+The [whole-corpus groove and phrasing analysis](patterns-complete-analysis.md) covers all decoded content and documents the expanded catalog.
 
 ## Decision
 
@@ -19,15 +21,15 @@ export MIDI_ROOT="$HOME/Library/Mobile Documents/com~apple~CloudDocs/40万MIDI�
 
 The survey counted **41 top-level directories**, inspected selected directory listings, read **48 MIDI headers** from 12 locations and compared eight pairs of files. It did not count all files, unpack archives or analyze the notes. The advertised 400,000 and counts in folder names are estimates. The sample was deliberately chosen to expose different formats and naming conventions. Its proportions cannot estimate the collection's composition.
 
-| Observed folders or labels | What they can tell us | What to watch for |
-|---|---|---|
-| `5万Loop节奏/Midi`, `75204个鼓软音源的节奏MIDI工程文件` | Pack, style, meter, feel, tempo and variation. Examples include `12@EZX_JAZZ/310@SWING_6#8`, `510@FUNK`, `510@HIP HOP` and `210@METAL`. | Packs overlap. A product label is weak evidence of style. Some directories contain only a marker file. |
-| `【鼓类】 BFD Drums Midi/Grooves` and `Fills` | Explicit separation of regular playing and transitions. Subfolders include popfunk, shuffle, bossa and bebop. | Vendor drum mappings may differ. Keep fills separate even if their filenames resemble grooves. |
-| `1364个midi节奏模板`, `【鼓类】 1350个风格多样的鼓loop`, Battery | Short named examples and templates. Some template headers declare up to 15 tracks. | All four same-name pairs checked between the first two folders were byte-identical. Inspect the channels before calling a file drum-only. |
-| `121首blues音乐/8b` and `12b` | Filenames suggest families repeated across keys and tempos. Useful for testing deduplication and form detection. | Verify bar counts and family membership from events. A hundred variants may represent very few ideas. |
-| `117首爵士JAZZ音乐`, `255首-整曲MIDI文件`, domestic and international pop folders | Candidates for bass, accompaniment, ensemble timing and form. | Confirm instrumentation and style. Language, artist, medium and instrument are separate tags. |
-| `118389首出自国外大师的midi音乐` and `150000个MIDI文件` | Broad backfill once the pilot works. Both contain `CountryMusic/Blues`, `Bluegrass` and `Country` under the same parent. | All four matched pairs checked under `CountryMusic/Blues` were byte-identical. Do not count the roots as independent sources. |
-| Classical, guitar, game, film, anime and ringtone folders | Later studies of texture, instrumentation and phrase length. | Solo piano, game arrangements and ringtone reductions can distort ensemble statistics. |
+| Observed folders or labels                                                        | What they can tell us                                                                                                                   | What to watch for                                                                                                                         |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `5万Loop节奏/Midi`, `75204个鼓软音源的节奏MIDI工程文件`                           | Pack, style, meter, feel, tempo and variation. Examples include `12@EZX_JAZZ/310@SWING_6#8`, `510@FUNK`, `510@HIP HOP` and `210@METAL`. | Packs overlap. A product label is weak evidence of style. Some directories contain only a marker file.                                    |
+| `【鼓类】 BFD Drums Midi/Grooves` and `Fills`                                     | Explicit separation of regular playing and transitions. Subfolders include popfunk, shuffle, bossa and bebop.                           | Vendor drum mappings may differ. Keep fills separate even if their filenames resemble grooves.                                            |
+| `1364个midi节奏模板`, `【鼓类】 1350个风格多样的鼓loop`, Battery                  | Short named examples and templates. Some template headers declare up to 15 tracks.                                                      | All four same-name pairs checked between the first two folders were byte-identical. Inspect the channels before calling a file drum-only. |
+| `121首blues音乐/8b` and `12b`                                                     | Filenames suggest families repeated across keys and tempos. Useful for testing deduplication and form detection.                        | Verify bar counts and family membership from events. A hundred variants may represent very few ideas.                                     |
+| `117首爵士JAZZ音乐`, `255首-整曲MIDI文件`, domestic and international pop folders | Candidates for bass, accompaniment, ensemble timing and form.                                                                           | Confirm instrumentation and style. Language, artist, medium and instrument are separate tags.                                             |
+| `118389首出自国外大师的midi音乐` and `150000个MIDI文件`                           | Broad backfill once the pilot works. Both contain `CountryMusic/Blues`, `Bluegrass` and `Country` under the same parent.                | All four matched pairs checked under `CountryMusic/Blues` were byte-identical. Do not count the roots as independent sources.             |
+| Classical, guitar, game, film, anime and ringtone folders                         | Later studies of texture, instrumentation and phrase length.                                                                            | Solo piano, game arrangements and ringtone reductions can distort ensemble statistics.                                                    |
 
 All 48 sampled headers began with `MThd`. Six were format 0 and 42 were format 1. Declared track counts ranged from 1 to 16. Resolutions were 120, 192, 240, 384, 480 and **9,600 ticks per quarter note (PPQ)**. Track count alone cannot identify the instruments. The collection also contains RMI, RAR, WRK, CWP, BFB, audio and text files. One EZdrummer folder exposed a RAR and a text file in the listing. Count these separately and leave them unopened in the pilot.
 
@@ -35,12 +37,12 @@ All 48 sampled headers began with `MThd`. Six were format 0 and 42 were format 1
 
 Put the proposed Bun/TypeScript tool in `music_api/tools/patterns/`, near the generator and its evaluation scripts. Use the public `decodeMidi` export from `@sudobility/music_codecs` to read raw timing before score import or quantization. Use SQLite in a local, non-iCloud work directory. Keep the source tree read-only.
 
-| Pilot allocation | Where to sample | Purpose |
-|---|---|---|
-| Up to 800 funk files | `510@FUNK`, `11@EZX_FUNKMASTERS`, BFD funk subfolders and named templates | Compare kit patterns across libraries |
-| Up to 800 jazz files | `510@JAZZ`, `12@EZX_JAZZ`, BFD bebop and jazz subfolders, `117首爵士JAZZ音乐` | Compare isolated grooves with ensemble playing |
-| Up to 200 blues files | `8b`, `12b` and matched examples under both `CountryMusic/Blues` trees | Check key, tempo and exact duplicate handling |
-| Up to 200 controls | Matched templates, non-target styles and ambiguous labels | Check false merges and false genre assignments |
+| Pilot allocation      | Where to sample                                                               | Purpose                                        |
+| --------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| Up to 800 funk files  | `510@FUNK`, `11@EZX_FUNKMASTERS`, BFD funk subfolders and named templates     | Compare kit patterns across libraries          |
+| Up to 800 jazz files  | `510@JAZZ`, `12@EZX_JAZZ`, BFD bebop and jazz subfolders, `117首爵士JAZZ音乐` | Compare isolated grooves with ensemble playing |
+| Up to 200 blues files | `8b`, `12b` and matched examples under both `CountryMusic/Blues` trees        | Check key, tempo and exact duplicate handling  |
+| Up to 200 controls    | Matched templates, non-target styles and ambiguous labels                     | Check false merges and false genre assignments |
 
 Reserve most of each style allocation for ordinary grooves. Include fills, different meters and uncertain mappings to test separation. Leave quotas unfilled when sources run out.
 
@@ -77,13 +79,13 @@ Build the bar grid from time-signature changes. Retain exact beat fractions and 
 
 Use the decoder's channel split for format 0. Check mixed-channel format 1 files and program changes before assigning roles. Start with GM channel 10 (zero-based 9), programs, track names and kit-specific mapping tables. Verify against note distributions. Leave uncertain kit pieces unmapped and report their share. Treat a missing instrument separately from a present instrument playing rests.
 
-| Material | Measurements to aggregate | Generator decision |
-|---|---|---|
-| Regular drums, first priority | Per-drum onset probability by beat subdivision, co-occurring hits, accent and ghost-note ratios, density, swing position, one- versus two-bar variation | Which accents define the groove, which hits are optional, how much variation fits |
-| Fills and transitions | Start within the bar, duration, density change, instrument families and position in the phrase | Where and how strongly a fill should interrupt the repeating cell |
-| Bass and accompaniment | Bass attacks aligned with kicks, durations, register, chord-relative movement, offbeat chord attacks, voicing size and rests | How the rhythm section fits together. Estimate relationships only from parts sounding in the same arrangement |
-| Harmony and form | Chord-change rate, broad harmonic functions, section lengths, repetition, entries and exits | Which existing cycle and arrangement options need more coverage |
-| Lead phrasing | Phrase lengths, rest share, register span, interval-size distribution and dynamics | Guidance for original phrasing without retaining ordered melodies or hooks |
+| Material                      | Measurements to aggregate                                                                                                                               | Generator decision                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Regular drums, first priority | Per-drum onset probability by beat subdivision, co-occurring hits, accent and ghost-note ratios, density, swing position, one- versus two-bar variation | Which accents define the groove, which hits are optional, how much variation fits                             |
+| Fills and transitions         | Start within the bar, duration, density change, instrument families and position in the phrase                                                          | Where and how strongly a fill should interrupt the repeating cell                                             |
+| Bass and accompaniment        | Bass attacks aligned with kicks, durations, register, chord-relative movement, offbeat chord attacks, voicing size and rests                            | How the rhythm section fits together. Estimate relationships only from parts sounding in the same arrangement |
+| Harmony and form              | Chord-change rate, broad harmonic functions, section lengths, repetition, entries and exits                                                             | Which existing cycle and arrangement options need more coverage                                               |
+| Lead phrasing                 | Phrase lengths, rest share, register span, interval-size distribution and dynamics                                                                      | Guidance for original phrasing without retaining ordered melodies or hooks                                    |
 
 Start with regular 4/4 drums. Compare straight, triplet and swung subdivisions using deviations from each grid. Keep 6/8 and 12/8 separate. Cluster compatible one- and two-bar windows by drum-role onsets, accents and joint hit frequencies. Summarize each cluster with probabilities and ranges. Avoid averaging incompatible feels into one generic beat or exporting an example bar. Check that clusters survive leaving out each source pack.
 
@@ -108,12 +110,12 @@ For funk, compare against the existing sixteenth, downbeat, shuffle and disco-fu
 
 ## Phase 5 — Verify and decide whether to scale
 
-| Gate | Evidence needed |
-|---|---|
-| Scanner | Synthetic fixtures cover format 0/1, mixed PPQ including 9,600, pickups, triplets, meter changes, corrupt files and duplicate aliases. Interruption and resume give the same report as a clean run. |
-| Corpus | Report the funnel from candidate paths to available files, unique content, independent families, usable bars and held-out families. Show ambiguous and excluded material. No family appears in both splits. |
-| Rules | Run genre documentation, choice, prompt, drum-cell and style-trait tests. Verify a locked groove survives regeneration and that other genres keep their existing behavior. |
+| Gate           | Evidence needed                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scanner        | Synthetic fixtures cover format 0/1, mixed PPQ including 9,600, pickups, triplets, meter changes, corrupt files and duplicate aliases. Interruption and resume give the same report as a clean run.                                                                                                                                                                                                   |
+| Corpus         | Report the funnel from candidate paths to available files, unique content, independent families, usable bars and held-out families. Show ambiguous and excluded material. No family appears in both splits.                                                                                                                                                                                           |
+| Rules          | Run genre documentation, choice, prompt, drum-cell and style-trait tests. Verify a locked groove survives regeneration and that other genres keep their existing behavior.                                                                                                                                                                                                                            |
 | Musical result | Score saved generations offline with `scripts/verify-style.ts --file` first. For a later paid comparison, generate at least 10 matched before/after pairs per pilot style with the same model, lineup, length, tempo, meter, key and locked choices. Compare held-out feature ranges, playability, variation, retries, tokens and latency. Blind-listen for feel, coherence and excessive repetition. |
-| Rollout | Keep a change only if it improves the target traits across multiple requests, wins more blind comparisons than it loses and introduces no new playability failures. Treat a close result as inconclusive. Revert the individual groove if it regresses. |
+| Rollout        | Keep a change only if it improves the target traits across multiple requests, wins more blind comparisons than it loses and introduces no new playability failures. Treat a close result as inconclusive. Revert the individual groove if it regresses.                                                                                                                                               |
 
 **First milestone:** deliver the pilot coverage report, duplicate review and a funk/jazz comparison against the current rules. Use measured throughput and available local bytes to estimate the full run. Expand only into sources that fill evidence gaps, starting with ensemble parts and underrepresented styles. Keep the large mixed folders for last. The full collection may never need to be decoded.

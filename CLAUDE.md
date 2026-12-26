@@ -174,6 +174,12 @@ colours) is `music_drawing`'s (two apps draw the same score); a scroll container
   the `/:lang/signin` route) **and a modal where it interrupts** (`LoginModal` via
   `useSignIn().openSignIn`, opened over the page once on arrival). Never `navigate('/signin')`
   from an interruption. The form is `LoginView`, handlers in `useSignInForm`.
+- **`/oauth/authorize` is the one route outside `/:lang`** (`OAuthAuthorizePage`,
+  `@sudobility/mcp_pages`): music_api's MCP server redirects the browser there with
+  `?request_id=` so the reader can sign in and approve an AI assistant's connection. Keep the
+  path fixed; it renders signed out and signs in through the modal (a page would lose the
+  request). Settings' "AI assistants" section (`McpConnectPage`) offers the Claude plugin
+  from `GET <API_URL>/mcp/plugin.zip`. The package's own copy is English (`texts` overrides it).
 - **Every modal is `FormModal`** (no bare `Dialog`): it owns the title, the accessible name
   and the content scroll — the body must not repeat them. A footer with a Cancel must set
   `closeAriaLabel`.

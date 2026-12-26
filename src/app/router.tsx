@@ -83,6 +83,7 @@ const HomePage = lazy(() => import('@/pages/HomePage'));
 const ResourcesPage = lazy(() => import('@/pages/ResourcesPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
+const OAuthAuthorizePage = lazy(() => import('@/pages/OAuthAuthorizePage'));
 
 export type AppRouterProps = {
   /** Defaults to the app-wide singleton (`useAppStore`); tests inject an isolated store via `createAppStore({ context })`. */
@@ -313,6 +314,20 @@ export function AppRoutes({ store = useAppStore }: AppRouterProps) {
       <PaywallDialog store={store} />
       <Routes>
         <Route path="/" element={<LocalizedHomeRedirect />} />
+        {/*
+          MCP sign-in approval. music_api redirects the browser to this one
+          fixed URL with `?request_id=`, so it is the only route outside
+          `/:lang` — under it, `oauth` would be read as a language and
+          redirected away, losing the request. See `OAuthAuthorizePage`.
+        */}
+        <Route
+          path="/oauth/authorize"
+          element={
+            <Suspense fallback={<LoadingFallback />}>
+              <OAuthAuthorizePage />
+            </Suspense>
+          }
+        />
         <Route path="/:lang" element={<LanguageValidator />}>
           <Route element={<NavLayout />}>
             <Route element={<ScreenContainerLayout store={store} />}>

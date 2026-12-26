@@ -19,6 +19,7 @@ export default {
     './node_modules/@sudobility/consumables_pages/dist/**/*.js',
     './node_modules/@sudobility/entity_pages/dist/**/*.js',
     './node_modules/@sudobility/resources_pages/dist/**/*.js',
+    './node_modules/@sudobility/mcp_pages/dist/**/*.js',
   ],
   darkMode: 'class',
   theme: {

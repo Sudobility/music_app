@@ -1573,6 +1573,8 @@
     "themeSystem": "Системна",
     "developerMode": "Режим розробника",
     "scoreLabel": "Партитура",
+    "claudeLabel": "ШІ-асистенти",
+    "claudeDescription": "Використовуйте {{product}} із Claude",
     "scoreDescription": "Як записуються ноти та інструменти розробника",
     "pitchDisplay": "Показ висоти",
     "pitchDisplayHelp": "Транспонувальні інструменти можуть показувати висоту як записану для гравця або як вона звучить.",

@@ -1574,6 +1574,8 @@
     "developerMode": "開發者模式",
     "scoreLabel": "樂譜",
     "scoreDescription": "音高的記寫方式與開發者工具",
+    "claudeLabel": "AI 助理",
+    "claudeDescription": "在 Claude 中使用 {{product}}",
     "pitchDisplay": "音高顯示",
     "pitchDisplayHelp": "移調樂器可以按演奏者所見的記譜音高顯示，也可以按實際發聲的音高顯示。",
     "pitchWritten": "顯示記譜音高",

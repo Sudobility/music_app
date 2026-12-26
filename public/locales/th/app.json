@@ -1573,6 +1573,8 @@
     "themeSystem": "ตามระบบ",
     "developerMode": "โหมดนักพัฒนา",
     "scoreLabel": "สกอร์",
+    "claudeLabel": "ผู้ช่วย AI",
+    "claudeDescription": "ใช้ {{product}} จาก Claude",
     "scoreDescription": "วิธีสะกดโน้ต และเครื่องมือนักพัฒนา",
     "pitchDisplay": "การแสดงระดับเสียง",
     "pitchDisplayHelp": "เครื่องดนตรีที่ย้ายระดับเสียงสามารถแสดงระดับเสียงแบบที่เขียนให้ผู้เล่น หรือแบบที่มันเปล่งออกมา",

@@ -1574,6 +1574,8 @@
     "developerMode": "Developer mode",
     "scoreLabel": "Score",
     "scoreDescription": "How notes are spelled, and developer tools",
+    "claudeLabel": "AI assistants",
+    "claudeDescription": "Use {{product}} from Claude",
     "pitchDisplay": "Pitch display",
     "pitchDisplayHelp": "Transposing instruments can show the pitch as written for the player, or as it sounds.",
     "pitchWritten": "Show written pitch",
