@@ -41,8 +41,22 @@ def scopes():
         yield ROOT / path, style, source, label_files
 
 
-def candidates():
-    for base, default_style, source, label_files in scopes():
+def electronic_scopes():
+    packs = ROOT / "75204个鼓软音源的节奏MIDI工程文件"
+    bfd = ROOT / "【鼓类】 BFD Drums Midi" / "Grooves"
+    return (
+        (packs / "910@DRUM N BASS MODULAR", "drumAndBass", "Toontrack/DnB", 10),
+        (bfd / "d+b_A", "drumAndBass", "BFD", 10),
+        (bfd / "d+b_B", "drumAndBass", "BFD", 10),
+        (packs / "910@SPEED GARAGE", "speedGarage", "Toontrack/SpeedGarage", 30),
+        (packs / "910@BREAKBEATS", "breakbeatHouse", "Toontrack/Breakbeats", 10),
+        (packs / "910@BREAKBEAT HOUSE", "breakbeatHouse", "Toontrack/BreakbeatHouse", 10),
+        (bfd / "retrobreaks", "breakbeatHouse", "BFD", 10),
+    )
+
+
+def candidates(selected_scopes):
+    for base, default_style, source, label_files in selected_scopes:
         for folder, dirs, files in os.walk(base):
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and
                              not (Path(folder) / d).is_symlink())
@@ -106,8 +120,19 @@ if __name__ == "__main__":
     ROOT = Path(sys.argv[1]).resolve()
     if not ROOT.is_dir():
         raise SystemExit("MIDI root is unavailable")
-    records = sorted(candidates(), key=lambda row: row["path"])
     rng = random.Random(42)
+    if len(sys.argv) > 2 and sys.argv[2] == "--electronic-spot-check":
+        records = []
+        sample = []
+        for base, style, source, cap in electronic_scopes():
+            rows = list(candidates([(base, style, source, False)]))
+            records.extend(rows)
+            pool = [row for row in rows if row["available"] and row["size"] <= 2097152]
+            sample.extend(rng.sample(pool, min(cap, len(pool))))
+        json.dump(dict(root=str(ROOT), seed=42, inventory=records, sample=sample),
+                  sys.stdout, ensure_ascii=False)
+        sys.exit(0)
+    records = sorted(candidates(scopes()), key=lambda row: row["path"])
     sample = []
     for style, cap in (("funk", 800), ("jazz", 800), ("blues", 200), ("control", 200)):
         pool = [row for row in records if row["style"] == style and row["available"] and row["size"] <= 2097152]

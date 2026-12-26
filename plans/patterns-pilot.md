@@ -59,6 +59,26 @@ Keep the current funk and jazz variants. The most useful signal for evaluation i
 
 The pilot used deterministic path selection, a file-size cap and per-shard output. It did not implement the planned SQLite checkpoint database, per-file watchdog, manual ground-truth review or one- and two-bar clustering. The sample supports genre-level measurements and comparisons with existing rules. It does not establish label precision or identify a publishable new pattern.
 
+## Follow-up using the same sample
+
+The follow-up identified 25 bebop-tagged jazz files, 61 jazz files tagged or encoded in 3/4, 24 files with Latin tags, and five with a two-feel tag. The 4/4 GM-channel filter retained only one bebop family and no eligible Latin or two-feel families. Even with provisional vendor pitch mappings, the Latin and two-feel strata each yielded one family. The 3/4 files fall outside the first pass's 4/4 analysis. Across 84 jazz families with both a GM bass and a GM drum track, the average shares of active bass bars with attacks on all four beats and with on-beat attacks limited to beats 1 and 3 were 23% and 19% respectively. Those are timing proxies. They do not identify a walking line or establish the prevalence of two-feel.
+
+Of the 893 candidate vendor-kit tracks, 892 were on MIDI channel 1 and one was on channel 8. In the EZX Jazz subset, MIDI pitch 116 was the second most frequent pitch, with 5,018 hits. This is evidence that a channel-10 filter loses useful material and that a GM note map leaves important vendor events unmapped. The audit records pitch frequencies and controller presence without assigning unverified articulations.
+
+**Picker additions.** Bebop and Jazz Waltz sit under Jazz, Jazz Funk sits under Funk & Soul, and Eight-Bar Blues sits under American Roots. Each has its own default preset, generator rules and groove variants. Jazz Waltz uses 3/4. Eight-Bar Blues uses eight-bar choruses. The groove rules are authored interpretations based on the style labels and existing generator conventions. The pilot did not estimate enough independent examples to infer the exact rules. Latin jazz, brushes and two-feel already have Jazz groove options.
+
+## Electronic drum-pack spot check
+
+A separate seeded sample reviewed 90 files from clearly labeled BFD and Toontrack folders. Eighty-four decoded successfully, all with a 4/4 time signature and distinct byte hashes. The six failures were skipped. File counts in the table refer to successfully decoded files.
+
+| Picker addition | Corpus evidence | Preset decision |
+| --- | --- | --- |
+| Drum and Bass | 25 clips from the Drum N Bass Modular and BFD D+B folders. All declare 120 BPM. The export metadata alone provides weak evidence of the intended playback tempo. | An authored 174 BPM preset with syncopated breaks, sub-bass and a half-time option. |
+| Speed Garage | 30 clips from the Speed Garage folder. Tempo metadata spans 130–135 BPM. | A 132 BPM preset with both a four-beat club pulse and a skipping kick option. |
+| Breakbeat House | 10 clips specifically labeled Breakbeat House declare 132–146 BPM. The comparison included 19 additional clips from generic breakbeat and retrobreaks folders. | A 136 BPM preset with broken kicks and snare backbeats. The existing House preset keeps its four-on-the-floor default. |
+
+These are separate Electronic picker entries. Their groove variants are authored settings. The spot check confirmed the source labels, header information and coverage. It did not estimate representative note sequences or validate vendor articulations.
+
 ## Reproduce locally
 
 Run from the `music_app` repository with Python 3.9+, Bun and the sibling `music_codecs` checkout and its dependencies. The output folder holds a private manifest and per-file diagnostics. The report uses aggregates.
@@ -72,4 +92,11 @@ PILOT_FIRST_PID=$!
 bun scripts/midi-pattern-pilot/extract.ts "$PILOT_WORK/manifest.json" 1 2 > "$PILOT_WORK/shard1.jsonl"
 wait "$PILOT_FIRST_PID"
 python3 scripts/midi-pattern-pilot/summarize.py "$PILOT_WORK" > "$PILOT_WORK/summary.json"
+```
+
+The smaller electronic sample can be reproduced with the same extractor.
+
+```sh
+python3 scripts/midi-pattern-pilot/inventory.py "$MIDI_ROOT" --electronic-spot-check > "$PILOT_WORK/electronic.json"
+bun scripts/midi-pattern-pilot/extract.ts "$PILOT_WORK/electronic.json" > "$PILOT_WORK/electronic-features.jsonl"
 ```

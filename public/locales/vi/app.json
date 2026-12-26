@@ -1079,6 +1079,13 @@
       "screen": "Phim & Không khí"
     },
     "styleName": {
+      "drumAndBass": "Drum and bass",
+      "speedGarage": "Speed garage",
+      "breakbeatHouse": "Breakbeat house",
+      "bebop": "Bebop",
+      "jazzWaltz": "Valse jazz",
+      "jazzFunk": "Jazz funk",
+      "eightBarBlues": "Blues tám ô nhịp",
       "waltz": "Waltz",
       "jazz": "Jazz",
       "pop": "Pop",

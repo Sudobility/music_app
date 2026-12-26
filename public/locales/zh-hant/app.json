@@ -1079,6 +1079,13 @@
       "screen": "影視與氛圍"
     },
     "styleName": {
+      "drumAndBass": "鼓打貝斯",
+      "speedGarage": "速度車庫",
+      "breakbeatHouse": "碎拍浩室",
+      "bebop": "比博普",
+      "jazzWaltz": "爵士華爾滋",
+      "jazzFunk": "爵士放克",
+      "eightBarBlues": "八小節藍調",
       "waltz": "圓舞曲",
       "jazz": "爵士",
       "pop": "流行",

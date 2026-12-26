@@ -1079,6 +1079,13 @@
       "screen": "Кино и атмосфера"
     },
     "styleName": {
+      "drumAndBass": "Драм-н-бейс",
+      "speedGarage": "Спид-гэридж",
+      "breakbeatHouse": "Брейкбит-хаус",
+      "bebop": "Бибоп",
+      "jazzWaltz": "Джазовый вальс",
+      "jazzFunk": "Джаз-фанк",
+      "eightBarBlues": "Восьмитактовый блюз",
       "waltz": "Вальс",
       "jazz": "Джаз",
       "pop": "Поп",

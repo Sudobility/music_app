@@ -94,15 +94,19 @@ function extract(row: Input) {
   );
   const duration = Math.max(...tracks.map((track) => track.durationTicks));
   const meterConflict = !!(meter && inferredMeter && meter !== inferredMeter);
-  const observations =
-    (meter === '4/4' || (!meter && inferredMeter === '4/4')) && !meterChanges && !meterConflict
-      ? measureKit(
-          kit.length ? kit : alternateKit,
-          ppq,
-          duration,
-          row.source.startsWith('Toontrack/') || row.source === 'BFD',
-        )
-      : null;
+  const stableFour =
+    (meter === '4/4' || (!meter && inferredMeter === '4/4')) && !meterChanges && !meterConflict;
+  const bass = melodic
+    .filter((track) => track.instrument.number >= 32 && track.instrument.number <= 39)
+    .flatMap((track) => track.notes);
+  const observations = stableFour
+    ? measureKit(
+        kit.length ? kit : alternateKit,
+        ppq,
+        duration,
+        row.source.startsWith('Toontrack/') || row.source === 'BFD',
+      )
+    : null;
   return {
     hash: digest(bytes),
     equivalent: signature(0, true),
@@ -118,9 +122,42 @@ function extract(row: Input) {
     meterChanges,
     meterConflict,
     alternateKit: alternateKit.length,
+    alternateChannel: alternateKit.length ? tracks[0].channel + 1 : null,
+    alternateControlChanges: alternateKit.length
+      ? Object.keys(tracks[0].controlChanges).map(Number)
+      : [],
+    alternatePitchCounts: countPitches(alternateKit),
+    bassObservations: stableFour && kit.length ? measureBass(bass, ppq, duration) : null,
     bpm: midi.header.tempos.find((event) => event.ticks === 0)?.bpm ?? null,
     quarterNotes: duration / ppq,
     observations,
+  };
+}
+
+function countPitches(notes: Note[]) {
+  const counts: Record<number, number> = {};
+  for (const note of notes) counts[note.midi] = (counts[note.midi] ?? 0) + 1;
+  return counts;
+}
+
+function measureBass(notes: Note[], ppq: number, duration: number) {
+  const bars = new Map<number, number>();
+  const complete = Math.floor((duration / ppq + 0.08) / 4);
+  for (const note of notes) {
+    const beat = note.ticks / ppq;
+    const nearest = Math.round(beat);
+    const bar = Math.floor((beat + 0.04) / 4);
+    if (bar >= complete) continue;
+    const hit =
+      Math.abs(beat - nearest) <= 0.06 && Math.floor(nearest / 4) === bar ? 1 << (nearest % 4) : 0;
+    bars.set(bar, (bars.get(bar) ?? 0) | hit);
+  }
+  if (!bars.size) return null;
+  const masks = [...bars.values()];
+  return {
+    activeBars: masks.length,
+    fourBeats: masks.filter((mask) => mask === 15).length,
+    oneAndThreeOnly: masks.filter((mask) => mask === 5).length,
   };
 }
 

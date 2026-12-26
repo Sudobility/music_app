@@ -60,11 +60,12 @@ FEATURES = {
 }
 
 
-def stats(families, style, vendor, fills=False):
+def stats(families, style, vendor, fills=False, stratum=None):
     values = []
     for family in families:
         rows = [r for r in family if r["style"] == style and r["observations"] and
                 (r["role"] == "fill") == fills and
+                (stratum is None or jazz_stratum(r) == stratum) and
                 (r["kitNotes"] or (vendor and r["alternateKit"])) and
                 r["observations"]["sums"].get("mappedHits", 0) >= 0.5 * r["observations"]["sums"]["hits"]]
         if not rows:
@@ -96,6 +97,59 @@ def stats(families, style, vendor, fills=False):
                 holdout=summarize(holdout))
 
 
+def jazz_stratum(row):
+    path = row["path"].lower()
+    if re.search(r"brush", path):
+        return "brushes"
+    if re.search(r"/[^/]*@latin/|\b(?:baiao|bossa|samba)\b", path):
+        return "Latin"
+    if re.search(r"\b2[ _-]feel\b|\btwo[ _-]feel\b", path):
+        return "two-feel"
+    if "bebop" in path:
+        return "bebop"
+    if row.get("meter") == "3/4" or re.search(r"[ _@]3[-#]4", path):
+        return "3/4"
+    if re.search(r"swing_4#4|jazzswing|\bswing\b", path):
+        return "swing"
+    if "straight_4#4" in path:
+        return "straight"
+    return "unspecified"
+
+
+def vendor_audit(rows):
+    sources = defaultdict(list)
+    for row in rows:
+        if row.get("alternateChannel"):
+            sources[row["source"]].append(row)
+    output = {}
+    for source, files in sorted(sources.items()):
+        pitches = Counter()
+        for row in files:
+            pitches.update(row["alternatePitchCounts"])
+        output[source] = dict(files=len(files), channels=Counter(r["alternateChannel"] for r in files),
+                              controller_4_files=sum(4 in r["alternateControlChanges"] for r in files),
+                              top_pitches=pitches.most_common(5))
+    return output
+
+
+def jazz_bass(families):
+    evidence = []
+    for family in families:
+        rows = {row["equivalent"]: row for row in family
+                if row["style"] == "jazz" and row.get("bassObservations")}
+        if not rows:
+            continue
+        values = [row["bassObservations"] for row in rows.values()]
+        evidence.append({
+            name: statistics.mean(v[name] / v["activeBars"] for v in values)
+            for name in ("fourBeats", "oneAndThreeOnly")
+        })
+    return dict(families=len(evidence), **{
+        name: round(100 * statistics.mean(e[name] for e in evidence)) if evidence else None
+        for name in ("fourBeats", "oneAndThreeOnly")
+    })
+
+
 def main():
     work = Path(sys.argv[1])
     manifest = json.loads((work / "manifest.json").read_text())
@@ -106,6 +160,8 @@ def main():
     families = groups(rows)
     memberships = {row["index"]: i for i, family in enumerate(families) for row in family}
     templates = [r for r in rows if r["source"] == "Blues templates"]
+    jazz_rows = [r for r in rows if r["style"] == "jazz"]
+    strata = Counter(map(jazz_stratum, jazz_rows))
     template_families = defaultdict(list)
     for row in templates:
         template_families[memberships[row["index"]]].append(row)
@@ -140,6 +196,12 @@ def main():
         changes=sum(r["meterChanges"] for r in rows),
         no_gm_kit=sum(not r["kitNotes"] for r in rows),
         assumed_kit=sum(bool(r["alternateKit"]) for r in rows),
+        vendor_audit=vendor_audit(rows),
+        jazz_bass=jazz_bass(families),
+        jazz_strata={label: dict(decoded=count,
+                                gm=stats(families, "jazz", False, stratum=label)["all"],
+                                vendor=stats(families, "jazz", True, stratum=label)["all"])
+                     for label, count in sorted(strata.items())},
         features={style: {view: stats(families, style, vendor, fills)
                           for view, vendor, fills in (("gm", False, False), ("vendor", True, False),
                                                        ("fills", False, True))}
