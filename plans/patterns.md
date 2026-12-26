@@ -1,6 +1,7 @@
 # Learning genre patterns from the MIDI collection
 
 The completed 2,000-file pilot is documented in [MIDI genre-pattern pilot results](patterns-pilot.md).
+The subsequent collection-wide run is documented in [Full MIDI corpus analysis](patterns-full-corpus.md).
 
 ## Decision
 

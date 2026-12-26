@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { constants, lstatSync, openSync, closeSync, fstatSync, readFileSync } from 'node:fs';
+import { constants, openSync, closeSync, fstatSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { decodeMidi } from '../../../music_codecs/src/midi/decode';
@@ -23,37 +23,144 @@ const drums: Partial<Record<number, Drum>> = {
 const manifest = (await Bun.file(process.argv[2]).json()) as { root: string; sample: Input[] };
 const shard = Number(process.argv[3] ?? 0);
 const shards = Number(process.argv[4] ?? 1);
+const byteLimit = Number(process.env.MOOSIAC_MIDI_MAX_BYTES ?? 2_097_152);
+const corpusMode = process.env.MOOSIAC_MIDI_CORPUS === '1';
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
+
+function standardMidi(bytes: Buffer): Buffer {
+  // MacBinary stores the data fork immediately after its 128-byte header.
+  if (
+    bytes.length >= 142 &&
+    bytes[0] === 0 &&
+    bytes[1] >= 1 &&
+    bytes[1] <= 63 &&
+    bytes.toString('ascii', 128, 132) === 'MThd'
+  ) {
+    const forkLength = bytes.readUInt32BE(83);
+    if (forkLength < 14 || 128 + forkLength > bytes.length) {
+      throw new Error('truncated MacBinary MIDI data fork');
+    }
+    return bytes.subarray(128, 128 + forkLength);
+  }
+  if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'RMID') {
+    return bytes;
+  }
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const size = bytes.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > bytes.length) throw new Error('truncated RMID chunk');
+    if (bytes.toString('ascii', offset, offset + 4) === 'data') {
+      return bytes.subarray(start, start + size);
+    }
+    offset = start + size + (size % 2);
+  }
+  throw new Error('RMID contains no data chunk');
+}
+
+function decodeBytes(payload: Buffer) {
+  const data =
+    payload.byteOffset === 0 && payload.byteLength === payload.buffer.byteLength
+      ? (payload.buffer as ArrayBuffer)
+      : Uint8Array.from(payload).buffer;
+  return decodeMidi(data);
+}
+
+function decodeIndependentSequences(
+  payload: Buffer,
+  original: Buffer,
+  format: number,
+  division: number,
+) {
+  const smpte = Boolean(division & 0x8000);
+  const fps = 256 - (division >> 8);
+  const subframes = division & 255;
+  if (smpte && (![24, 25, 29, 30].includes(fps) || !subframes)) {
+    throw new Error('invalid SMPTE time division');
+  }
+  // Use a temporary division solely to let the shared parser enumerate events.
+  // SMPTE does not supply the musical grid used by the genre measurements.
+  const parserDivision = smpte ? fps * subframes : division;
+  const buffers: Buffer[] = [];
+  if (format === 2) {
+    const header = Buffer.from(payload.subarray(0, 14));
+    header.writeUInt32BE(6, 4);
+    header.writeUInt16BE(0, 8);
+    header.writeUInt16BE(1, 10);
+    header.writeUInt16BE(parserDivision, 12);
+    for (let offset = 8 + payload.readUInt32BE(4); offset + 8 <= payload.length;) {
+      const end = offset + 8 + payload.readUInt32BE(offset + 4);
+      if (end > payload.length) throw new Error('truncated format 2 track');
+      if (payload.toString('ascii', offset, offset + 4) === 'MTrk') {
+        buffers.push(Buffer.concat([header, payload.subarray(offset, end)]));
+      }
+      offset = end;
+    }
+  } else {
+    const copy = Buffer.from(payload);
+    copy.writeUInt16BE(parserDivision, 12);
+    buffers.push(copy);
+  }
+  const sequences = buffers.map(decodeBytes);
+  const tracks = sequences.flatMap((sequence) =>
+    sequence.tracks.filter((track) => track.notes.length),
+  );
+  if (!tracks.length) throw new Error('no notes');
+  const notes = tracks.reduce((count, track) => count + track.notes.length, 0);
+  const kitNotes = tracks.reduce(
+    (count, track) => count + (track.channel === 9 ? track.notes.length : 0),
+    0,
+  );
+  return {
+    hash: digest(original),
+    equivalent: digest(payload),
+    bytes: original.length,
+    format,
+    timing: smpte ? 'smpte' : 'independent sequences',
+    sequences: sequences.length,
+    tracks: tracks.length,
+    notes,
+    kitNotes,
+    meter: null,
+    observations: null,
+  };
+}
 
 function extract(row: Input) {
   const path = join(manifest.root, row.path);
-  const stat = lstatSync(path);
-  if (
-    !stat.isFile() ||
-    !stat.blocks ||
-    stat.size !== row.size ||
-    stat.size > 2097152 ||
-    Math.abs(stat.mtimeMs - row.mtime / 1e6) > 1
-  ) {
-    throw new Error('file changed or is unavailable');
-  }
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   let bytes: Buffer;
   try {
     const opened = fstatSync(fd);
-    if (!opened.isFile() || opened.ino !== stat.ino || opened.size !== stat.size) {
-      throw new Error('file changed while opening');
+    if (
+      !opened.isFile() ||
+      !opened.blocks ||
+      opened.size !== row.size ||
+      opened.size > byteLimit ||
+      Math.abs(opened.mtimeMs - row.mtime / 1e6) > 1
+    ) {
+      throw new Error('file changed or is unavailable');
     }
-    bytes = readFileSync(fd);
+    bytes = Buffer.allocUnsafeSlow(opened.size);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const read = readSync(fd, bytes, offset, bytes.length - offset, null);
+      if (read === 0) throw new Error('file truncated while reading');
+      offset += read;
+    }
   } finally {
     closeSync(fd);
   }
-  if (bytes.length < 14 || bytes.toString('ascii', 0, 4) !== 'MThd')
+  const payload = standardMidi(bytes);
+  if (payload.length < 14 || payload.toString('ascii', 0, 4) !== 'MThd')
     throw new Error(`invalid header (${bytes.subarray(0, 4).toString('hex')})`);
-  const format = bytes.readUInt16BE(8);
-  const ppq = bytes.readUInt16BE(12);
-  if (format > 1 || ppq === 0 || ppq >= 32768) throw new Error('unsupported format or timing');
-  const midi = decodeMidi(Uint8Array.from(bytes).buffer);
+  const format = payload.readUInt16BE(8);
+  const ppq = payload.readUInt16BE(12);
+  if (format > 2 || ppq === 0) throw new Error('unsupported format or timing');
+  if (corpusMode && (format === 2 || ppq >= 32768)) {
+    return decodeIndependentSequences(payload, bytes, format, ppq);
+  }
+  if (format > 1 || ppq >= 32768) throw new Error('unsupported format or timing');
+  const midi = decodeBytes(payload);
   const tracks = midi.tracks.filter((track) => track.notes.length > 0);
   if (!tracks.length) throw new Error('no notes');
 
@@ -131,6 +238,32 @@ function extract(row: Input) {
     bpm: midi.header.tempos.find((event) => event.ticks === 0)?.bpm ?? null,
     quarterNotes: duration / ppq,
     observations,
+    ...(corpusMode
+      ? {
+          notes: tracks.reduce((count, track) => count + track.notes.length, 0),
+          programs: [...new Set(melodic.map((track) => track.instrument.number))].sort(
+            (a, b) => a - b,
+          ),
+          drums: observations
+            ? Object.fromEntries(
+                [
+                  'hits',
+                  'mappedHits',
+                  'kick0',
+                  'backbeat24',
+                  'hatSixteenth',
+                  'snareContrast',
+                  'funkKit',
+                  'snare3Only',
+                  'fourKick',
+                  'swingRide',
+                  'rideStraightOffbeat',
+                  'pedal24',
+                ].map((key) => [key, observations.sums[key] ?? 0]),
+              )
+            : null,
+        }
+      : {}),
   };
 }
 
@@ -223,7 +356,12 @@ function measureKit(notes: Note[], ppq: number, duration: number, packClip: bool
 for (const [index, row] of manifest.sample.entries()) {
   if (index % shards !== shard) continue;
   try {
-    console.log(JSON.stringify({ index, ...extract(row) }));
+    const result = extract(row);
+    if (corpusMode && result.observations) {
+      // The corpus database needs aggregate counts only.
+      result.observations.sums = {};
+    }
+    console.log(JSON.stringify({ index, ...result }));
   } catch (error) {
     console.log(
       JSON.stringify({ index, error: error instanceof Error ? error.message : String(error) }),
