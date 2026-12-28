@@ -24,11 +24,9 @@ import {
   useUploadAvatar,
 } from '@sudobility/music_client';
 import { AVATAR_MAX_BYTES, NICKNAME_MAX_LENGTH } from '@sudobility/music_types';
+import { AVATAR_SIZE, AVATAR_JPEG_QUALITIES, avatarSquare } from '@sudobility/music_lib';
 import { useAuth } from '@/app/AuthContext';
 import { getAppServices } from '@/config/initialize';
-
-/** The side of the square a picture is reduced to, in pixels. */
-const AVATAR_SIZE = 256;
 
 export type PreparedAvatar = { file: Blob; filename: string };
 
@@ -40,25 +38,15 @@ export type PreparedAvatar = { file: Blob; filename: string };
  */
 async function prepareAvatar(source: File): Promise<PreparedAvatar> {
   const bitmap = await createImageBitmap(source);
-  const side = Math.min(bitmap.width, bitmap.height);
+  const { x, y, side } = avatarSquare(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas');
   canvas.width = AVATAR_SIZE;
   canvas.height = AVATAR_SIZE;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d canvas');
-  context.drawImage(
-    bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    AVATAR_SIZE,
-    AVATAR_SIZE,
-  );
+  context.drawImage(bitmap, x, y, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
   bitmap.close();
-  for (const quality of [0.9, 0.75, 0.6, 0.45]) {
+  for (const quality of AVATAR_JPEG_QUALITIES) {
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', quality),
     );

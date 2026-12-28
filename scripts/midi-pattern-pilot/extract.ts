@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { decodeMidi } from '../../../music_codecs/src/midi/decode';
 import { measureTrackRoles } from './inventory-features';
+import { accompanimentProfile, specialtyKitProfile } from './extended-features';
 
 type Input = { path: string; size: number; mtime: number; source: string };
 type Note = ReturnType<typeof decodeMidi>['tracks'][number]['notes'][number];
@@ -28,6 +29,28 @@ const byteLimit = Number(process.env.MOOSIAC_MIDI_MAX_BYTES ?? 2_097_152);
 const corpusMode = process.env.MOOSIAC_MIDI_CORPUS === '1';
 const patternMode = process.env.MOOSIAC_MIDI_PATTERNS === '1';
 const fullProfiles = process.env.MOOSIAC_MIDI_FULL_PROFILES === '1';
+const familyProfiles = process.env.MOOSIAC_MIDI_FAMILY_PROFILES === '1';
+const extendedProfiles = process.env.MOOSIAC_MIDI_EXTENDED_PROFILES === '1';
+
+// Aliases in the Drumkit From Hell EZX map, restricted to the kit roles we measure.
+const dfhAliases: Partial<Record<number, number>> = {
+  21: 44,
+  22: 42,
+  33: 38,
+  34: 36,
+  56: 53,
+  65: 42,
+  70: 38,
+  96: 51,
+  97: 53,
+  98: 59,
+  99: 51,
+  100: 51,
+  101: 51,
+  102: 53,
+  103: 59,
+  104: 51,
+};
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 
 function standardMidi(bytes: Buffer): Buffer {
@@ -219,6 +242,28 @@ function extract(row: Input) {
         patternMode && kit.length ? bass : [],
       )
     : null;
+  const dfh = familyProfiles && stableFour && row.source === 'Toontrack/EZX_DRUMKIT_FROM_HELL';
+  const mappedKit =
+    dfh && alternateKit.length
+      ? alternateKit.map((note) => ({ ...note, midi: dfhAliases[note.midi] ?? note.midi }))
+      : [];
+  const stableMeter = !meterChanges && !meterConflict ? (meter ?? inferredMeter) : undefined;
+  const vintage = row.source === 'Toontrack/EZX_VINTAGE_ROCK';
+  const jazz = row.source === 'Toontrack/EZX_JAZZ';
+  // These source kits share the documented GM core. Brush swirl is specific
+  // to Vintage Rock and is never interpreted as a GM note.
+  const claveReference =
+    /(?:son|rumba) clave/i.test(row.path.split('/').at(-1) ?? '') &&
+    row.source === 'Toontrack/JAZZ' &&
+    alternateKit.length > 0 &&
+    alternateKit.every((note) => note.midi === 37 || note.midi === 75);
+  const specialtyKit = claveReference
+    ? alternateKit.map((note) => ({ ...note, midi: 75 }))
+    : vintage || jazz
+      ? kit.length
+        ? kit
+        : alternateKit
+      : kit;
   return {
     hash: digest(bytes),
     equivalent: signature(0, true),
@@ -243,6 +288,25 @@ function extract(row: Input) {
     bpm: midi.header.tempos.find((event) => event.ticks === 0)?.bpm ?? null,
     quarterNotes: duration / ppq,
     observations,
+    ...(familyProfiles && stableFour
+      ? {
+          mappedKitObservations: mappedKit.length
+            ? measureKit(mappedKit, ppq, duration, true, [])
+            : null,
+          transitions: transitionProfiles(kit.length ? kit : alternateKit, ppq),
+        }
+      : {}),
+    ...(extendedProfiles && stableMeter
+      ? {
+          accompaniment:
+            stableMeter === '4/4' && !alternateKit.length
+              ? accompanimentProfile(tracks, kit, ppq)
+              : {},
+          specialtyKit: ['3/4', '6/8', '4/4'].includes(stableMeter)
+            ? specialtyKitProfile(specialtyKit, ppq, stableMeter, vintage)
+            : null,
+        }
+      : {}),
     ...(fullProfiles ? { roleFeatures: measureTrackRoles(tracks, ppq) } : {}),
     ...(corpusMode
       ? {
@@ -270,6 +334,26 @@ function extract(row: Input) {
             : null,
         }
       : {}),
+  };
+}
+
+function transitionProfiles(notes: Note[], ppq: number) {
+  const attacks = [...new Set(notes.map((note) => Math.round((note.ticks * 16) / ppq)))];
+  if (!attacks.length) return null;
+  let first = Infinity;
+  let last = -Infinity;
+  for (const attack of attacks) {
+    first = Math.min(first, attack);
+    last = Math.max(last, attack);
+  }
+  function profile(window: number[]) {
+    const beats = (Math.max(...window) - Math.min(...window) + 4) / 16;
+    return { beats, attacks: window.length, attacksPerBeat: window.length / beats };
+  }
+  return {
+    clip: last - first <= 124 ? profile(attacks) : null,
+    start: profile(attacks.filter((attack) => attack - first <= 124)),
+    end: profile(attacks.filter((attack) => last - attack <= 124)),
   };
 }
 

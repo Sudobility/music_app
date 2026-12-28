@@ -121,6 +121,7 @@ import {
   showNewProjectLyrics,
   showNewProjectLyricsTheme,
   styleGenerationSettings,
+  styleMeterOptions,
   type GenerateScoreComplexity,
   type KeySignature,
   type NewProjectDraftAction,
@@ -426,7 +427,8 @@ export function NewProjectDialog({
     (mode) => !styleSetting?.mode || styleSetting.mode === mode,
   );
   const meterOptions = Object.keys(GENERATE_SCORE_TIME_SIGNATURE_OPTIONS).filter(
-    (meter) => !styleSetting || styleSetting.timeSignature === meter,
+    (meter) =>
+      !styleSetting || styleMeterOptions(style, styleSetting.timeSignature).includes(meter),
   );
   const presets = (presetKeys ?? [])
     .filter((key) => i18n.exists(`generateScore.preset.${key}`))

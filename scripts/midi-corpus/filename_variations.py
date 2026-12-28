@@ -115,36 +115,42 @@ def compile_pattern(style, feel, name, category, takes):
     return pattern
 
 
-def compile_catalog(families, profiles):
+def matching_options(names, profiles):
+    options = []
+    eligible_label = False
+    for name, rows in names.items():
+        style = series_label(rows, 3)
+        feel = series_label(rows, 4)
+        if style not in CATEGORIES:
+            continue
+        # Ambiguous cues require review, even if some generic bars match.
+        if (not feel and any(row[4] for row in rows)) or (feel and feel not in FEELS):
+            continue
+        if any(row[5] in TRANSITIONS or row[7] not in (None, "4/4") for row in rows):
+            continue
+        categories = CATEGORIES[style]
+        if feel == "shuffle" and style == "pop":
+            categories += ("shuffle",)
+        if feel:
+            categories = set(categories).intersection(FEELS[feel])
+        if not categories:
+            continue
+        eligible_label = True
+        for category, takes in measure(rows, profiles, categories):
+            pattern = compile_pattern(style, feel, name, category, takes)
+            if pattern:
+                options.append((style, pattern))
+                break
+    return options, eligible_label
+
+
+def compile_catalog(families, profiles, mapped=None, banks=None):
     genres = defaultdict(list)
     coverage = Counter()
     seen_guidance = set()
+    candidates = []
     for names in sorted(families.values(), key=min):
-        options = []
-        eligible_label = False
-        for name, rows in names.items():
-            style = series_label(rows, 3)
-            feel = series_label(rows, 4)
-            if style not in CATEGORIES:
-                continue
-            # Ambiguous cues require review, even if some generic bars match.
-            if (not feel and any(row[4] for row in rows)) or (feel and feel not in FEELS):
-                continue
-            if any(row[5] in TRANSITIONS or row[7] not in (None, "4/4") for row in rows):
-                continue
-            categories = CATEGORIES[style]
-            if feel == "shuffle" and style == "pop":
-                categories += ("shuffle",)
-            if feel:
-                categories = set(categories).intersection(FEELS[feel])
-            if not categories:
-                continue
-            eligible_label = True
-            for category, takes in measure(rows, profiles, categories):
-                pattern = compile_pattern(style, feel, name, category, takes)
-                if pattern:
-                    options.append((style, pattern))
-                    break
+        options, eligible_label = matching_options(names, profiles)
         labels = {(style, pattern["filenameFamily"].get("feel")) for style, pattern in options}
         if not options:
             coverage["insufficientEvidence" if eligible_label else "unsupportedIntent"] += 1
@@ -153,12 +159,32 @@ def compile_catalog(families, profiles):
             coverage["conflictingLabels"] += 1
             continue
         style, pattern = min(options, key=lambda item: (-item[1]["evidence"]["files"], item[1]["name"]))
+        candidates.append((False, style, pattern))
+
+    seen_banks = set()
+    for name, rows in sorted((banks or {}).items()):
+        events = frozenset(row[2] for row in rows)
+        if events in seen_banks:
+            continue
+        seen_banks.add(events)
+        options, _ = matching_options({name: rows}, mapped or {})
+        if options:
+            style, pattern = options[0]
+            candidates.append((True, style, pattern))
+    if banks:
+        coverage["mappedBanks"] = len(seen_banks)
+
+    # Existing selections retain their names and guidance when a new source
+    # yields an equivalent pattern.
+    for uses_mapped, style, pattern in sorted(candidates, key=lambda item: item[0]):
         signature = json.dumps([style, pattern["category"], pattern["filenameFamily"].get("feel"),
                                 pattern["optional"], (pattern.get("bass") or {}).get("alignedPercent")], sort_keys=True)
         if signature in seen_guidance:
             coverage["equivalentGuidance"] += 1
             continue
         seen_guidance.add(signature)
+        if uses_mapped:
+            coverage["mappedIntegrated"] += 1
         genres[style].append(pattern)
         coverage["integrated"] += 1
     return dict(coverage={"indexed": len(families)} | dict(coverage),
@@ -170,10 +196,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filename_index", type=Path)
     parser.add_argument("profiles", type=Path)
+    parser.add_argument("--supplement", type=Path)
     args = parser.parse_args()
     families = read_families(args.filename_index)
     needed = {row[1] for aliases in families.values() for rows in aliases.values() for row in rows}
-    print(json.dumps(compile_catalog(families, read_profiles(args.profiles, needed)), indent=2))
+    supplement = json.loads(args.supplement.read_text()) if args.supplement else {}
+    catalog = compile_catalog(families, read_profiles(args.profiles, needed), supplement.get("mapped"), supplement.get("banks"))
+    if args.supplement:
+        catalog["transitions"] = supplement["transitions"]
+    print(json.dumps(catalog, indent=2))
 
 
 if __name__ == "__main__":

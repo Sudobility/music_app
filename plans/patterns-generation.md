@@ -2,7 +2,7 @@
 
 The [whole-corpus analysis](patterns-complete-analysis.md) supersedes the initial catalog counts below. It documents coverage of every decoded file, the expanded categories, and the patterns available to generation.
 
-The [filename-derived families](patterns-filename-index.md#using-the-index-for-generation) add 60 options across 10 genres. Compatible requests use these families when available.
+The [filename-derived families](patterns-filename-index.md#using-the-index-for-generation) add 86 options across 10 genres, including 26 from the mapped Drumkit From Hell banks. Measured transition guidance also covers fills, intros, and endings. Compatible requests use these families when available.
 
 The generator can choose a measured groove for a 4/4 piece with a drum kit. It chooses once, keeps the groove through retries and sections, and stores its name with the piece so region rewrites can reuse it. An explicit groove choice takes priority. The existing authored grooves cover other styles and meters.
 
@@ -30,3 +30,28 @@ python3 scripts/midi-corpus/groove_profiles.py "$CORPUS_DB" --catalog
 ```
 
 The API uses the reviewed catalog at `music_api/src/services/generation/corpus-grooves.json`. The generation-quality checks flag sustained deviations from the selected pattern in active drum bars, leaving room for planned rests and endings. Automated checks cover selection, explicit locks, retries, and region rewrite prompts. Live listening and model adherence remain unmeasured.
+
+## Meter, accompaniment, and groove controls
+
+The extended pass verified 3,402 distinct local MIDI clips and arrangements. It added measured 3/4 pulses for jazz waltz and waltz, and 6/8 pulses for rock and pop. The 6/8 styles keep their existing 4/4 defaults. The pass also confirmed son and rumba clave directions in dedicated rhythm references and confirmed the sustained brush articulation in the Vintage Rock kit. The brush guidance recognizes the user's request and adapts to what the selected kit can render. [Vintage Rock brush articulation](https://www.toontrack.com/forums/reply/brushes-swirl-technique/) · [General MIDI percussion map](https://musescore.org/sites/musescore.org/files/2024-10/General%20MIDI%20Standard%20Percussion%20Set%20Key%20Map.pdf)
+
+Bass and rhythm-guitar summaries cover 11 genres. The compiler uses distinct timing streams, counts rhythm-guitar chord attacks per instrument track, and summarizes the median proportions of between-beat and kick-aligned attacks. Per-groove bass guidance takes precedence over the genre-wide kick alignment. Only the aggregate evidence reaches the generator.
+
+The web editor's generation panel can preview a compatible family's pulse, lock a selected family for the next generation, and submit a drum-track-only variation of the saved family. Preview playback uses an original synthesized two-bar sketch. The variation uses the existing track replacement job, with the same saved groove, tempo map, measure grid, and surrounding arrangement.
+
+The web and React Native editors expose the same `GenerationChoices` component. Both use `music_lib` for the groove catalog, the two-bar preview schedule, selection and locking, allowed meters, and the drum-only replacement request. The browser and native UI packages provide their own audio playback. The app shells submit jobs through the existing shared client flow.
+
+Rebuild the measured catalog and the shared audition metadata from the existing inventory.
+
+```sh
+python3 scripts/midi-corpus/extended_catalog.py "$CORPUS_DB" \
+  > ../music_api/src/services/generation/extended-catalog.json
+python3 scripts/midi-corpus/export_groove_previews.py ../music_api/src/services/generation \
+  > ../music_lib/src/services/generation/groove-previews.json
+```
+
+The live adherence probe uses the normal job generation service with one locked funk family, three independent requests and designated fill boundaries. It reports ordinary bars that keep the core, distinct ordinary rhythms and the drum activity at each boundary. The configured ShapeShyft OpenAI provider returned HTTP 401 during the live attempt, so there is no live adherence result yet.
+
+```sh
+bun scripts/live-groove-probe.ts --live
+```

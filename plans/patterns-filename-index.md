@@ -53,7 +53,7 @@ The cross-check uses detected bars from labeled drum packs and excludes named fi
 
 ## Using the index for generation
 
-The API adds **60 family options across 10 genres** to the 42 existing corpus options. It selects a family for a compatible 4/4 kit request, saves the choice with the piece, and suggests different supporting drum hits at phrase turns. A prompt such as “blues with a relaxed shuffle feel” selects among the measured blues shuffle families. A saved groove or a specifically named pattern takes priority.
+The initial pass added **60 family options across 10 genres** to the 42 existing corpus options. It selects a family for a compatible 4/4 kit request, saves the choice with the piece, and suggests different supporting drum hits at phrase turns. A prompt such as “blues with a relaxed shuffle feel” selects among the measured blues shuffle families. A saved groove or a specifically named pattern takes priority.
 
 | Genre       | Family options |
 | ----------- | -------------: |
@@ -72,12 +72,33 @@ Compilation requires at least two distinct takes to support the same kit categor
 
 Of the 634 indexed sets, 471 had insufficient measured evidence, 100 had labels, meters or purposes outside the current generator's supported intent filter, and 3 produced guidance equivalent to an included option. This keeps cues such as mambo, jazz waltz, and brushes available in the index for future detector coverage.
 
-Rebuild the runtime catalog from the full filename index and detailed profile database.
+### Where detector work could add coverage
+
+The audit assigns each of the 471 sets with insufficient evidence to the furthest stage reached by any filename alias.
+
+| Limiting stage                                                                                | Family sets |
+| --------------------------------------------------------------------------------------------- | ----------: |
+| Fewer than two distinct variants with compatible 4/4 meter evidence                           |          12 |
+| Fewer than two distinct variants with drum notes on MIDI channel 10                           |         387 |
+| Fewer than two distinct variants with recognized drum bars                                    |          33 |
+| Fewer than two distinct variants with a compatible category in at least a third of their bars |          18 |
+| Shared category or unique take evidence falls below the family threshold                      |          21 |
+
+### Alternate-channel kits and transitions
+
+The supplemental pass verified the file hashes of 17,205 local clips. It remeasured the Drumkit From Hell bank using the documented kick, snare, and cymbal assignments. The full bank path distinguishes grooves with repeated numbers across folders, and equivalent event sets in mirrored packs count once. Of 897 distinct mapped banks, 166 qualified and 26 yielded distinct groove guidance. These 26 heavy-metal options bring the filename catalog to **86 families** and the overall catalog to **128 measured grooves**. Other alternate-channel libraries still need kit-specific verification. [Drumkit From Hell keyboard layout](https://www.scribd.com/doc/210322995/Drum-Kit-From-Hell)
+
+Of the 60 indexed transition sets, 55 fill families supplied usable evidence. In addition, 70 individually labeled intros and 29 endings supplied usable evidence. The runtime groups them into 29 options for 12 genres. The prompts limit fills to planned section changes and use intro and ending guidance only where the form calls for those roles. Each option describes only a broad length and attack density. The local clips do not provide enough evidence for a break profile.
+
+Rebuild the runtime catalog using the full filename index, baseline inventory, and detailed profile database.
 
 ```sh
+python3 scripts/midi-corpus/family_supplement.py "$FILENAME_INDEX" "$CORPUS_DB" > "$SUPPLEMENT"
 python3 scripts/midi-corpus/filename_variations.py "$FILENAME_INDEX" "$PROFILE_DB" \
-  > ../music_api/src/services/generation/filename-grooves.json
+  --supplement "$SUPPLEMENT" > ../music_api/src/services/generation/filename-grooves.json
 ```
+
+Keep the supplemental checkpoint local. It includes fingerprints and bank labels used to validate and group clips.
 
 The queryable SQLite index is at `/private/tmp/moosiac-midi-corpus.VG4uEv/filename-labels.sqlite`. It contains private file paths and labels. The report contains aggregates and can be shared separately.
 

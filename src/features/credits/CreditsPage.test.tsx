@@ -7,7 +7,12 @@ const hooks = {
   useBalance: vi.fn(),
   useConsumableProducts: vi.fn(),
   usePurchaseCredits: vi.fn(),
+  useCurrentEntityOptional: vi.fn(),
 };
+
+vi.mock('@sudobility/entity_client', () => ({
+  useCurrentEntityOptional: () => hooks.useCurrentEntityOptional() as unknown,
+}));
 
 vi.mock('@sudobility/consumables_client', () => ({
   useBalance: () => hooks.useBalance() as unknown,
@@ -28,7 +33,7 @@ vi.mock('@/app/AuthContext', () => ({
   useAuth: () => ({ user: { uid: 'u1', email: 'a@b.c', displayName: null } }),
 }));
 
-function setup(balance: number | null) {
+function setup(balance: number | null, path = '/en/credits') {
   hooks.useBalance.mockReturnValue({ balance, isLoading: false, error: null });
   hooks.useConsumableProducts.mockReturnValue({
     packages: [
@@ -52,7 +57,7 @@ function setup(balance: number | null) {
     error: null,
   });
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <CreditsPage />
     </MemoryRouter>,
   );
@@ -94,5 +99,27 @@ describe('CreditsPage', () => {
     // After the packages on sale, which are the first answer to the question.
     const store = screen.getByText('1,000');
     expect(store.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('waits for the requested workspace before showing packages', () => {
+    const selectEntityById = vi.fn();
+    hooks.useCurrentEntityOptional.mockReturnValueOnce({
+      entities: [{ id: 'team' }],
+      currentEntityId: 'personal',
+      selectEntityById,
+    });
+    setup(96, '/en/credits?workspace=team');
+    expect(selectEntityById).toHaveBeenCalledWith('team');
+    expect(screen.queryByText('$10.00')).toBeNull();
+  });
+
+  it('keeps checkout closed for a workspace outside the account', () => {
+    hooks.useCurrentEntityOptional.mockReturnValueOnce({
+      entities: [{ id: 'personal' }],
+      currentEntityId: 'personal',
+    });
+    setup(96, '/en/credits?workspace=other');
+    expect(screen.getByRole('status')).toHaveTextContent('has access to this workspace');
+    expect(screen.queryByText('$10.00')).toBeNull();
   });
 });

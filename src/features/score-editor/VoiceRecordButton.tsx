@@ -6,7 +6,7 @@ import { getMusicPosition } from '@sudobility/music_types';
 import { useTranslation } from 'react-i18next';
 import { getAppServices } from '@/config/initialize';
 import type { EditorStoreApi } from '@/app-library';
-import { transcribeVoiceRecording } from './transcribe-recording';
+import { transcribeVoiceRecording } from '@sudobility/music_client';
 import { microphoneMp3 } from './microphone-mp3';
 
 type Capture = {

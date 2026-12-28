@@ -35,7 +35,7 @@ import {
 // The theme is configured by its own module, imported first by `main.tsx`;
 // imported here too so nothing that loads this module can precede it.
 import '@/config/theme';
-import { MusicClient } from '@sudobility/music_client';
+import { MusicClient, workspaceHeaders } from '@sudobility/music_client';
 import type { MusicHookContext } from '@sudobility/music_client';
 import {
   initializeAppStore,
@@ -137,11 +137,13 @@ export class AuthenticatedNetworkClient implements NetworkClient {
     const token = await this.getToken();
     return {
       ...options,
-      headers: {
-        ...(options?.headers ?? {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(this.getEntityId() ? { 'X-Entity-Id': this.getEntityId()! } : {}),
-      },
+      headers: workspaceHeaders(
+        {
+          ...(options?.headers ?? {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        options?.headers?.['X-Entity-Id'] ?? this.getEntityId(),
+      ),
     };
   }
 
@@ -435,6 +437,8 @@ export function initializeApp(): AppServices {
   const consumablesApiClient = new ConsumablesApiClient({
     baseUrl,
     networkClient: authenticatedNetworkClient,
+    getEntityId: () => activeEntityId,
+    checkoutPath: '/checkout',
   });
   initializeConsumables({
     adapter: revenueCatKey ? createConsumablesWebAdapter() : unconfiguredPurchasing(),

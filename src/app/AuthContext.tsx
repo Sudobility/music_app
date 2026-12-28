@@ -5,12 +5,13 @@
  * account are wrapped in `ProtectedRoute`, which signs a visitor in over the
  * page (`features/auth/SignInModal.tsx`).
  */
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { refreshConsumablesBalance, setConsumablesUserId } from '@sudobility/consumables_client';
 import { CurrentEntityProvider, useCurrentEntityOptional } from '@sudobility/entity_client';
 import {
   useSiteAdmin as useServerSiteAdmin,
+  workspaceNetwork,
   type MusicHookContext,
 } from '@sudobility/music_client';
 import {
@@ -117,10 +118,13 @@ function EntitySelectionBridge({ children }: { children: ReactNode }) {
   const entityContext = useCurrentEntityOptional();
   const entityId = entityContext?.currentEntityId ?? null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setActiveEntityId(entityId);
-    if (entityId) refreshConsumablesBalance().catch(() => undefined);
     return () => setActiveEntityId(null);
+  }, [entityId]);
+
+  useEffect(() => {
+    if (entityId) refreshConsumablesBalance().catch(() => undefined);
   }, [entityId]);
 
   return <>{children}</>;
@@ -180,6 +184,7 @@ export function useSignedIn(): boolean {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useMusicHookContext(): MusicHookContext {
   const fromProvider = useContext(AuthContext)?.hookContext;
+  const workspaceId = useCurrentEntityOptional()?.currentEntityId ?? null;
   const services = getAppServices();
   const fallback = useMemo(() => {
     // No user id at all, rather than a null one: null would mean "signed out"
@@ -188,5 +193,15 @@ export function useMusicHookContext(): MusicHookContext {
     delete context.userId;
     return context;
   }, [services]);
-  return fromProvider ?? fallback;
+  const context = fromProvider ?? fallback;
+  return useMemo(
+    () => ({
+      ...context,
+      workspaceId,
+      networkClient: workspaceId
+        ? workspaceNetwork(context.networkClient, () => workspaceId)
+        : context.networkClient,
+    }),
+    [context, workspaceId],
+  );
 }

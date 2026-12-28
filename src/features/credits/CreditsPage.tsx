@@ -16,13 +16,45 @@
  * the hardest one to find. It is the same question as the store above it —
  * how do I get more — so it is asked in the same place.
  */
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Card, Section, Stack, Text } from '@sudobility/components';
+import { useCurrentEntityOptional } from '@sudobility/entity_client';
 import { CreditStore } from '@/features/credits/CreditStore';
 import { CreditCouponsPage } from '@/features/credits/CreditCouponsPage';
 
 export function CreditsPage() {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const requestedWorkspace = params.get('workspace');
+  const selection = useCurrentEntityOptional();
+  const canSelect = selection?.entities.some((entity) => entity.id === requestedWorkspace);
+  const selectById = selection?.selectEntityById;
+  const currentWorkspace = selection?.currentEntityId;
+
+  useEffect(() => {
+    if (requestedWorkspace && canSelect && requestedWorkspace !== currentWorkspace) {
+      selectById?.(requestedWorkspace);
+    }
+  }, [canSelect, currentWorkspace, requestedWorkspace, selectById]);
+
+  if (requestedWorkspace && requestedWorkspace !== currentWorkspace) {
+    return (
+      <Section spacing="xl" className="mx-auto max-w-3xl">
+        <div role="status">
+          <Text>
+            {selection?.isLoading || canSelect
+              ? t('common.loading')
+              : t(
+                  'credits.workspaceUnavailable',
+                  'Sign in with a Moosiac account that has access to this workspace to buy credits for it.',
+                )}
+          </Text>
+        </div>
+      </Section>
+    );
+  }
 
   return (
     <Section spacing="xl" className="mx-auto max-w-3xl">
