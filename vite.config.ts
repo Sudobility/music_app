@@ -144,6 +144,7 @@ export default defineConfig({
       one, and 30s still fails a genuine hang as a hang.
     */
     testTimeout: 30000,
+    hookTimeout: 30000,
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: true,
