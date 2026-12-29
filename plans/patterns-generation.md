@@ -29,7 +29,7 @@ To rebuild the catalog from the existing checkpoint:
 python3 scripts/midi-corpus/groove_profiles.py "$CORPUS_DB" --catalog
 ```
 
-The API uses the reviewed catalog at `music_api/src/services/generation/corpus-grooves.json`. The generation-quality checks flag sustained deviations from the selected pattern in active drum bars, leaving room for planned rests and endings. Automated checks cover selection, explicit locks, retries, and region rewrite prompts. Live listening and model adherence remain unmeasured.
+The API uses the reviewed catalog at `music_api/src/services/generation/corpus-grooves.json`. The generation-quality checks flag sustained deviations from the selected pattern in active drum bars, leaving room for planned rests and endings. Automated checks cover selection, explicit locks, retries, and region rewrite prompts. Live listening remains unmeasured. Model adherence has one small [live result](#live-result-2026-12-29).
 
 ## Meter, accompaniment, and groove controls
 
@@ -50,8 +50,26 @@ python3 scripts/midi-corpus/export_groove_previews.py ../music_api/src/services/
   > ../music_lib/src/services/generation/groove-previews.json
 ```
 
-The live adherence probe uses the normal job generation service with one locked funk family, three independent requests and designated fill boundaries. It reports ordinary bars that keep the core, distinct ordinary rhythms and the drum activity at each boundary. The configured ShapeShyft OpenAI provider returned HTTP 401 during the live attempt, so there is no live adherence result yet.
+The live adherence probe uses the normal job generation service with one locked funk family, three independent requests and designated fill boundaries. It reports ordinary bars that keep the core, distinct ordinary rhythms and the drum activity at each boundary. Run it from `music_api`. The optional second argument names the generation variant and defaults to `deepseek`.
 
 ```sh
 bun scripts/live-groove-probe.ts --live
 ```
+
+The first live attempt sent no variant, so it reached the default endpoints, whose OpenAI provider key returned HTTP 401. The probe now requests the `deepseek` variant (the `-ds` endpoints). The default endpoints still fail for a request without a variant.
+
+### Live result, 2026-12-29
+
+Three eight-bar generations on the DeepSeek endpoints, locked to the family "Funk sixteenth-hat backbeat variations", with fills requested in bars 4 and 8. Every result returned the requested lock. The three runs cost about 1.2 cents in total.
+
+| Run | Ordinary bars keeping the core | Distinct ordinary rhythms | Bar 4            | Bar 8  | Warnings |
+| --- | -----------------------------: | ------------------------: | ---------------- | ------ | -------: |
+| 1   |                         6 of 6 |                         3 | 20 hits, no toms | 4 hits |       12 |
+| 2   |                         6 of 6 |                         2 | 21 hits, 5 toms  | 3 hits |        4 |
+| 3   |                         6 of 6 |                         5 | 15 hits, 3 toms  | 3 hits |        3 |
+
+- **Adherence.** All 18 ordinary bars kept the family's core attacks.
+- **Variation.** Ordinary bars used two to five distinct rhythms per run.
+- **Fills.** Bar 4 had tom hits in two of three runs. In run 1 it only thinned from 24 hits to 20. Bar 8 dropped to three or four hits in every run, closer to an ending stop than a fill.
+
+This is one family, one model and three runs. It shows the lock and core attacks surviving a live generation. It does not measure adherence across families or styles. The warnings were counted but not reviewed, and no listening test was done.
