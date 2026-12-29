@@ -6,6 +6,8 @@ from pathlib import Path
 import sqlite3
 from statistics import mean, median
 
+import re
+
 from inventory import classify
 
 GENERAL = ("backbeat", "sixteenthBackbeat", "brokenBackbeat", "twoBeatBackbeat")
@@ -64,9 +66,34 @@ ANCHORS = {
     "twoBeatBackbeat": {"kick": [0, 960], "snare": [480, 1440]},
     "oneDrop": {"kick": [960], "snare": [960]},
 }
-# Soul and Fusion are explicitly labeled folders of a single rhythm archive.
-PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse", "soul", "jazzFusion"}
+# Soul, Fusion and Punk are explicitly labeled folders within a drum library.
+PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse", "soul", "jazzFusion", "punk"}
 ROLE_KEYS = ("kick", "snare", "hat", "openHat", "pedal", "ride")
+# Labels that are reliable as drum-pack folder names but too loose for song titles.
+PACK_TAGS = tuple((style, re.compile(pattern, re.I)) for style, pattern in (
+    ("drumAndBass", r"jungle"),
+    ("soul", r"(?:^|[/ _@.-])(?:soul|r&b|rnb|motown)(?:[/ _@.-]|$)"),
+    ("trance", r"(?:^|[/ _@.-])trance(?:[/ _@.-]|$)"),
+    ("trap", r"(?:^|[/ _@.-])trap(?:[/ _@.-]|$)"),
+))
+GM_KIT_RANGE = range(35, 60)
+
+
+def gm_layout_packs(db):
+    """Packs whose single-track clips keep at least 90% of their hits on General MIDI kit notes."""
+    inside, total = Counter(), Counter()
+    seen = set()
+    for _, _, source, _, raw, _ in available_rows(db):
+        if '"alternateKit":0' in raw or '"alternateKit"' not in raw:
+            continue
+        row = json.loads(raw)
+        if "error" in row or row["hash"] in seen or row.get("kitNotes"):
+            continue
+        seen.add(row["hash"])
+        for pitch, amount in (row.get("alternatePitchCounts") or {}).items():
+            total[source] += amount
+            inside[source] += amount if int(pitch) in GM_KIT_RANGE else 0
+    return {source for source, amount in total.items() if inside[source] >= 0.9 * amount}
 
 
 def available_rows(db):
@@ -78,7 +105,10 @@ def available_rows(db):
         """)
 
 
-def broaden_style(path, style):
+def broaden_style(path, style, pack=False):
+    if pack and style == "unknown":
+        lower = path.lower()
+        style = next((key for key, regex in PACK_TAGS if regex.search(lower)), style)
     automatic, _, _ = classify(path)
     # Refresh the explicit style tags when the first inventory predates them.
     if automatic in CATEGORIES and (style == "unknown" or automatic in {
@@ -105,6 +135,8 @@ def collect(database):
         coverage["pendingLoose"] = pending
         coverage["checkedArchives"] = checked
         coverage["expectedArchives"] = archives
+        gm_packs = gm_layout_packs(db)
+        coverage["gmLayoutPacks"] = len(gm_packs)
         for path, style, source, use, raw, member in available_rows(db):
             coverage["archivedAttempts" if member else "looseAttempts"] += 1
             row = json.loads(raw)
@@ -122,7 +154,7 @@ def collect(database):
             elif row.get("roleFeatures"):
                 coverage["roleProfiles"] += 1
             meters[row["meter"] or "unknown"] += 1
-            style = broaden_style(path, style)
+            style = broaden_style(path, style, use != "arrangement")
             style_files[style] += 1
             for role, metrics in row.get("roleFeatures", {}).items():
                 totals = role_totals[role]
@@ -139,12 +171,15 @@ def collect(database):
                 for index, amount in enumerate(metrics["intervals"]):
                     totals[f"interval{index}"] += amount
                     per_style[f"interval{index}"] += amount
-            if not row.get("kitNotes") or row["meter"] != "4/4" or use == "fill":
+            # A pack with a General MIDI layout counts even when its clips sit on another channel.
+            mapped = row.get("kitNotes") or (row.get("alternateKit") and source in gm_packs)
+            if not mapped or row["meter"] != "4/4" or use == "fill":
                 continue
             profiles = (row.get("observations") or {}).get("profiles", {})
             if not profiles:
                 continue
             coverage["eligibleDrumFiles"] += 1
+            coverage["alternateChannelDrumFiles"] += 0 if row.get("kitNotes") else 1
             if style not in CATEGORIES:
                 continue
             # Equivalent exports and mirrored roots are a single vote.

@@ -31,6 +31,35 @@ const patternMode = process.env.MOOSIAC_MIDI_PATTERNS === '1';
 const fullProfiles = process.env.MOOSIAC_MIDI_FULL_PROFILES === '1';
 const familyProfiles = process.env.MOOSIAC_MIDI_FAMILY_PROFILES === '1';
 const extendedProfiles = process.env.MOOSIAC_MIDI_EXTENDED_PROFILES === '1';
+const cellMode = process.env.MOOSIAC_MIDI_CELLS === '1';
+
+// General MIDI percussion grouped into the roles a style cell can name.
+const cellRoles: Partial<Record<number, string>> = {};
+for (const [role, pitches] of Object.entries({
+  kick: [35, 36],
+  snare: [38, 40],
+  stick: [37],
+  clap: [39],
+  hat: [42],
+  pedal: [44],
+  openHat: [46],
+  ride: [51, 53, 59],
+  tom: [41, 43, 45, 47, 48, 50],
+  tambourine: [54],
+  cowbell: [56],
+  bongo: [60, 61],
+  conga: [62, 63, 64],
+  timbale: [65, 66],
+  agogo: [67, 68],
+  shaker: [69, 70, 82],
+  guiro: [73, 74],
+  clave: [75],
+  woodblock: [76, 77],
+  cuica: [78, 79],
+  triangle: [80, 81],
+})) {
+  for (const pitch of pitches) cellRoles[pitch] = role;
+}
 
 // Aliases in the Drumkit From Hell EZX map, restricted to the kit roles we measure.
 const dfhAliases: Partial<Record<number, number>> = {
@@ -308,6 +337,16 @@ function extract(row: Input) {
         }
       : {}),
     ...(fullProfiles ? { roleFeatures: measureTrackRoles(tracks, ppq) } : {}),
+    ...(cellMode && stableFour
+      ? {
+          cell: measureCell(
+            kit.length ? kit : alternateKit,
+            ppq,
+            duration,
+            row.source.startsWith('Toontrack/') || row.source === 'BFD',
+          ),
+        }
+      : {}),
     ...(corpusMode
       ? {
           notes: tracks.reduce((count, track) => count + track.notes.length, 0),
@@ -355,6 +394,36 @@ function transitionProfiles(notes: Note[], ppq: number) {
     start: profile(attacks.filter((attack) => attack - first <= 124)),
     end: profile(attacks.filter((attack) => last - attack <= 124)),
   };
+}
+
+/** Count the 4/4 bars in which each percussion role attacks each sixteenth or swung eighth. */
+function measureCell(notes: Note[], ppq: number, duration: number, packClip: boolean) {
+  const quarterNotes = duration / ppq;
+  const barCount =
+    packClip && quarterNotes >= 2 && quarterNotes < 4 ? 1 : Math.floor((quarterNotes + 0.08) / 4);
+  const bars: Set<string>[] = Array.from({ length: Math.min(1024, barCount) }, () => new Set());
+  const sizes = bars.map(() => 0);
+  for (const note of notes) {
+    const beats = note.ticks / ppq;
+    const index = Math.floor((beats + 0.04) / 4);
+    const bar = bars[index];
+    if (!bar) continue;
+    sizes[index] += 1;
+    const role = cellRoles[note.midi];
+    if (!role) continue;
+    const offset = Math.max(0, beats - 4 * index);
+    const step = Math.round(offset * 4);
+    if (step < 16 && Math.abs(offset * 4 - step) <= 0.24) bar.add(`${role}${step}`);
+    else if (Math.abs((offset % 1) - 2 / 3) <= 0.06) bar.add(`${role}S${Math.floor(offset)}`);
+  }
+  const hits: Record<string, number> = {};
+  let active = 0;
+  for (const [index, bar] of bars.entries()) {
+    if (sizes[index] < 3) continue;
+    active += 1;
+    for (const key of bar) hits[key] = (hits[key] ?? 0) + 1;
+  }
+  return active ? { bars: active, hits } : null;
 }
 
 function countPitches(notes: Note[]) {
