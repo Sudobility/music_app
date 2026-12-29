@@ -12,20 +12,20 @@ GENERAL = ("backbeat", "sixteenthBackbeat", "brokenBackbeat", "twoBeatBackbeat")
 DANCE = ("four", "openHatFour")
 CLUB = ("backbeat", "sixteenthBackbeat", "brokenBackbeat", "halfTime")
 CATEGORIES = {
-    "pop": GENERAL + ("halfTime",),
-    "rock": GENERAL + ("halfTime", "shuffle"),
-    "heavyMetal": GENERAL + ("halfTime",),
+    "pop": GENERAL + DANCE + ("halfTime", "shuffle"),
+    "rock": GENERAL + DANCE + ("halfTime", "shuffle"),
+    "heavyMetal": GENERAL + DANCE + ("halfTime",),
     "punk": GENERAL,
     "funk": GENERAL + DANCE + ("halfTime",),
     "soul": GENERAL + ("halfTime", "shuffle"),
-    "jazz": ("swingRide",),
+    "jazz": ("swingRide", "shuffle", "four"),
     "bebop": ("swingRide",),
     "swing": ("swingRide",),
     "jazzFusion": GENERAL + ("halfTime", "swingRide"),
     "jazzFunk": GENERAL + ("halfTime",),
-    "blues": GENERAL + ("shuffle",),
+    "blues": GENERAL + ("shuffle", "halfTime", "swingRide", "four"),
     "eightBarBlues": GENERAL + ("shuffle",),
-    "country": ("twoBeatBackbeat", "backbeat", "shuffle"),
+    "country": ("twoBeatBackbeat", "backbeat", "shuffle", "four", "swingRide"),
     "house": DANCE,
     "techno": DANCE,
     "trance": DANCE,
@@ -64,7 +64,8 @@ ANCHORS = {
     "twoBeatBackbeat": {"kick": [0, 960], "snare": [480, 1440]},
     "oneDrop": {"kick": [960], "snare": [960]},
 }
-PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse"}
+# Soul and Fusion are explicitly labeled folders of a single rhythm archive.
+PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse", "soul", "jazzFusion"}
 ROLE_KEYS = ("kick", "snare", "hat", "openHat", "pedal", "ride")
 
 
