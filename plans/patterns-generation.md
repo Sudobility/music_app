@@ -73,3 +73,18 @@ Three eight-bar generations on the DeepSeek endpoints, locked to the family "Fun
 - **Fills.** Bar 4 had tom hits in two of three runs. In run 1 it only thinned from 24 hits to 20. Bar 8 dropped to three or four hits in every run, closer to an ending stop than a fill.
 
 This is one family, one model and three runs. It shows the lock and core attacks surviving a live generation. It does not measure adherence across families or styles. The warnings were counted but not reviewed, and no listening test was done.
+
+### Live results for the newer grooves, 2026-12-29
+
+The probe now takes `--style`, `--groove`, `--variant`, and `--runs`. Two eight-bar generations per groove ran on the DeepSeek endpoints, for 4.5 cents in total. Every result returned its lock.
+
+| Groove                          | Ordinary bars keeping the core | Distinct ordinary rhythms |
+| ------------------------------- | ------------------------------ | ------------------------- |
+| Measured reggae cell            | 6 of 6, 6 of 6                 | 4, 4                      |
+| Punk backbeat pocket            | 6 of 6, 5 of 6                 | 6, 6                      |
+| Pop four-beat pulse             | 4 of 6, 6 of 6                 | 4, 6                      |
+| Blues ride-led swing            | 6 of 6, 5 of 6                 | 3, 6                      |
+| Measured salsa cell             | No core to check               | 5, 5                      |
+| Measured samba cell in two-four | 6 of 6, 6 of 6                 | 3, 4                      |
+
+Sixty of 64 checked bars kept their core. The samba pieces came back in 2/4. The salsa parts used cowbell but no conga, bongo, or güiro, because the request named a standard kit. The percussion layers have not been checked bar by bar, the warnings were not reviewed, and no listening test was done.

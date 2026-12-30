@@ -1,7 +1,9 @@
 """Measure a recurring percussion cell for styles the backbeat classifier cannot describe.
 
-Each labeled 4/4 kit is reduced to the share of its bars in which a percussion
-role attacks a sixteenth or swung eighth. Outputs only aggregates.
+Each labeled kit is reduced to the share of its bars in which a percussion role
+attacks a sixteenth or swung eighth. A cell has a core that recurs across all
+labeled kits and layers that recur among the kits using one instrument.
+Outputs only aggregates.
 """
 import argparse
 from collections import defaultdict
@@ -18,14 +20,17 @@ from run import decode
 
 TOKEN = r"(?:^|[/ _@.-])(?:{})(?:[/ _@.-]|$)"
 # Labels match a folder or file name. A dance name in a title is usually the dance.
+# Tango is left out because the generator writes it without a kit. Dance music is
+# left out because its labeled files mix four-beat and backbeat grooves, which the
+# groove categories separate and a single cell would average together. Rumba is
+# left out because its labeled kits are ballroom and blues rumbas played on a
+# drum kit, where the generator's rumba is Cuban hand percussion.
 STYLES = {
     "samba": ("Samba", r"samba"),
     "bossaNova": ("Bossa nova", r"bossa"),
     "salsa": ("Salsa", r"salsa|mambo|montuno|songo"),
     "chaChaCha": ("Cha-cha-cha", r"cha[- _]?cha"),
-    "cubanRumba": ("Rumba", r"rh?umba"),
     "latinBolero": ("Bolero", r"bolero"),
-    "tango": ("Tango", r"tango"),
     "reggae": ("Reggae", r"reggae"),
     "march": ("March", TOKEN.format("march(?:es)?") + "|进行曲"),
     "swing": ("Swing", r"big[ _-]*band|(?:^|[/@])swing(?:/|$)"),
@@ -33,13 +38,14 @@ STYLES = {
     "gospel": ("Gospel", r"gospel|spiritual"),
     "trance": ("Trance", TOKEN.format("trance")),
     "bollywood": ("Bollywood", r"bollywood|hindi"),
-    "edm": ("Dance", r"(?:^|/)[^/]*(?:\bedm\b|eurodance|\bdance\b|舞曲)[^/]*/"),
 }
 STYLES = {key: (name, re.compile(pattern, re.I)) for key, (name, pattern) in STYLES.items()}
 ROLES = ("kick", "snare", "stick", "clap", "hat", "openHat", "pedal", "ride", "tom", "tambourine",
          "cowbell", "bongo", "conga", "timbale", "agogo", "shaker", "guiro", "clave", "woodblock",
          "cuica", "triangle")
 CORE, OPTIONAL = 60, 25
+METERS = ("4/4", "2/4", "6/8")
+METER_WORDS = {"2/4": "two-four", "6/8": "six-eight"}
 
 
 def candidates(db):
@@ -54,7 +60,7 @@ def candidates(db):
         if not styles or use == "fill":
             continue
         row = json.loads(raw)
-        if "error" in row or row.get("meter") != "4/4" or row.get("meterChanges") or row.get("meterConflict"):
+        if "error" in row or row.get("meter") not in METERS or row.get("meterChanges") or row.get("meterConflict"):
             continue
         if not (row.get("kitNotes") or (row.get("alternateKit") and source in packs)):
             continue
@@ -62,7 +68,7 @@ def candidates(db):
         if row["equivalent"] in seen:
             continue
         seen.add(row["equivalent"])
-        yield (row_id, path, size, mtime, source), styles
+        yield (row_id, path, size, mtime, source), [(style, row["meter"]) for style in styles]
 
 
 def tick(key):
@@ -70,62 +76,101 @@ def tick(key):
     return role, int(index) * 480 + 320 if swung else int(index) * 120
 
 
+def gated(packs):
+    packs = {name: rows for name, rows in packs.items() if len(rows) >= 3}
+    rows = [row for pack in packs.values() for row in pack]
+    evidence = dict(files=len(rows), bars=sum(row["bars"] for row in rows), packs=len(packs))
+    return (packs if len(rows) >= 10 and evidence["bars"] >= 32 and len(packs) >= 2 else None), evidence
+
+
+def role_rates(packs):
+    """Mean share of bars per role and tick, giving each source group equal weight."""
+    rates = defaultdict(dict)
+    for key in set().union(*(row["hits"] for pack in packs.values() for row in pack)):
+        role, position = tick(key)
+        rates[role][position] = round(100 * mean(
+            mean(row["hits"].get(key, 0) / row["bars"] for row in pack) for pack in packs.values()))
+    return rates
+
+
+def split(rates, skip=()):
+    core = sorted(t for t, rate in rates.items() if rate >= CORE and t not in skip)
+    options = sorted(((rate, t) for t, rate in rates.items() if OPTIONAL <= rate < CORE),
+                     key=lambda item: (-item[0], item[1]))[:4]
+    return core, sorted(t for _, t in options)
+
+
+def plays(row, role):
+    """Whether the role is a steady part of this kit: some attack recurs in half its bars."""
+    return any(amount >= row["bars"] / 2 for key, amount in row["hits"].items() if tick(key)[0] == role)
+
+
 def cells(measured):
-    catalog, rejected = {}, {}
-    for style, packs in sorted(measured.items()):
-        packs = {name: rows for name, rows in packs.items() if len(rows) >= 3}
-        rows = [row for pack in packs.values() for row in pack]
-        bars = sum(row["bars"] for row in rows)
-        evidence = dict(files=len(rows), bars=bars, packs=len(packs))
-        if len(rows) < 10 or bars < 32 or len(packs) < 2:
-            rejected[style] = evidence | {"reason": "evidence gate"}
+    catalog, rejected = defaultdict(list), {}
+    for (style, meter), sources in sorted(measured.items()):
+        label = style if meter == "4/4" else f"{style} {meter}"
+        packs, evidence = gated(sources)
+        if not packs:
+            rejected[label] = evidence | {"reason": "evidence gate"}
             continue
-        keys = set().union(*(row["hits"] for row in rows))
-        rates = defaultdict(dict)
-        for key in keys:
-            role, position = tick(key)
-            rates[role][position] = round(100 * mean(
-                mean(row["hits"].get(key, 0) / row["bars"] for row in pack) for pack in packs.values()))
-        anchors = {role: sorted(t for t, rate in rates[role].items() if rate >= CORE) for role in ROLES}
-        anchors = {role: ticks for role, ticks in anchors.items() if ticks}
-        if sum(map(len, anchors.values())) < 2:
-            rejected[style] = evidence | {"reason": "no recurring cell"}
-            continue
-        optional = {}
+        rates = role_rates(packs)
+        anchors, optional = {}, {}
         for role in ROLES:
-            options = sorted(((rate, t) for t, rate in rates[role].items() if OPTIONAL <= rate < CORE),
-                             key=lambda item: (-item[0], item[1]))[:4]
-            if options:
-                optional[role] = sorted(t for _, t in options)
-        catalog[style] = [dict(name=f"Measured {STYLES[style][0].lower()} cell", category="cell",
-                               anchors=anchors, optional=optional, evidence=evidence)]
-    return catalog, rejected
+            core, extra = split(rates[role])
+            if core:
+                anchors[role] = core
+            if extra:
+                optional[role] = extra
+        # An instrument that only some kits use is measured among those kits.
+        layers = {}
+        for role in ROLES:
+            users, proof = gated({name: [row for row in rows if plays(row, role)]
+                                  for name, rows in sources.items()})
+            if not users:
+                continue
+            core, extra = split(role_rates(users)[role], anchors.get(role, ()))
+            if core:
+                layers[role] = dict(core=core, optional=extra, files=proof["files"], packs=proof["packs"])
+        if sum(map(len, anchors.values())) < 2 and len(layers) < 2:
+            rejected[label] = evidence | {"reason": "no recurring cell"}
+            continue
+        name = f"Measured {STYLES[style][0].lower()} cell"
+        catalog[style].append(dict(
+            name=name if meter == "4/4" else f"{name} in {METER_WORDS[meter]}",
+            category="cell", **({} if meter == "4/4" else {"meter": meter}),
+            anchors=anchors, optional=optional, layers=layers, evidence=evidence))
+    return dict(catalog), rejected
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profiles", type=Path)
     parser.add_argument("--rates", action="store_true", help="print rejected styles as well")
+    parser.add_argument("--root", type=Path, help="read from a verified local copy of the collection")
     args = parser.parse_args()
     with sqlite3.connect(args.profiles, timeout=60) as db:
         root, = db.execute("SELECT value FROM metadata WHERE key='root'").fetchone()
         selected = list(candidates(db))
+    root = args.root or root
     os.environ["MOOSIAC_MIDI_CELLS"] = "1"
     labels = {row[0]: styles for row, styles in selected}
     sources = {row[0]: row[4] for row, _ in selected}
     rows = [row for row, _ in selected]
     chunks = [rows[i:i + 128] for i in range(0, len(rows), 128)]
     measured = defaultdict(lambda: defaultdict(list))
+    unread = 0
     with ThreadPoolExecutor(max_workers=4) as pool:
         for batch in pool.map(lambda chunk: decode(Path(root), chunk, 120), chunks):
             for raw, row_id in batch:
-                cell = json.loads(raw).get("cell")
+                result = json.loads(raw)
+                unread += "error" in result
+                cell = result.get("cell")
                 if not cell:
                     continue
-                for style in labels[row_id]:
-                    measured[style][sources[row_id]].append(cell)
+                for label in labels[row_id]:
+                    measured[tuple(label)][sources[row_id]].append(cell)
     catalog, rejected = cells(measured)
-    output = dict(requested=len(rows), genres=catalog)
+    output = dict(requested=len(rows), unread=unread, genres=catalog)
     if args.rates:
         output["rejected"] = rejected
     print(json.dumps(output, indent=2))

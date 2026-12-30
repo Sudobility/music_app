@@ -32,6 +32,30 @@ const fullProfiles = process.env.MOOSIAC_MIDI_FULL_PROFILES === '1';
 const familyProfiles = process.env.MOOSIAC_MIDI_FAMILY_PROFILES === '1';
 const extendedProfiles = process.env.MOOSIAC_MIDI_EXTENDED_PROFILES === '1';
 const cellMode = process.env.MOOSIAC_MIDI_CELLS === '1';
+const vendorMode = process.env.MOOSIAC_MIDI_VENDOR_MAPS === '1';
+
+// Toontrack's extended General MIDI layout keeps the GM kit notes and adds
+// articulations outside them. These are the hi-hat and snare-edge notes from the
+// published Superior Drummer layout (Sound On Sound, February 2009), with C1 as
+// note 36. Only the roles measured here are aliased.
+const toontrackAliases: Partial<Record<number, number>> = {
+  17: 46, // hi-hat open 5
+  21: 44, // hi-hat closed pedal
+  22: 42, // hi-hat closed
+  24: 46, // hi-hat open 1
+  25: 46, // hi-hat open 2
+  26: 46, // hi-hat open 3
+  33: 38, // snare edge
+  60: 46, // hi-hat open 4
+  62: 42, // hi-hat tight
+  63: 42, // hi-hat tight tip
+  64: 42, // hi-hat sequenced hard
+  65: 42, // hi-hat sequenced soft
+};
+const usesToontrackLayout = (source: string) =>
+  /^Toontrack\/(?:EZX_|EZD_|N\.Y - AVATAR$)/.test(source) &&
+  source !== 'Toontrack/EZX_DRUMKIT_FROM_HELL' &&
+  source !== 'Toontrack/EZX_LATIN_PERCUSSION';
 
 // General MIDI percussion grouped into the roles a style cell can name.
 const cellRoles: Partial<Record<number, string>> = {};
@@ -60,6 +84,7 @@ for (const [role, pitches] of Object.entries({
 })) {
   for (const pitch of pitches) cellRoles[pitch] = role;
 }
+const cellBarQuarters: Record<string, number> = { '4/4': 4, '2/4': 2, '6/8': 3 };
 
 // Aliases in the Drumkit From Hell EZX map, restricted to the kit roles we measure.
 const dfhAliases: Partial<Record<number, number>> = {
@@ -337,13 +362,28 @@ function extract(row: Input) {
         }
       : {}),
     ...(fullProfiles ? { roleFeatures: measureTrackRoles(tracks, ppq) } : {}),
-    ...(cellMode && stableFour
+    ...(vendorMode && stableFour && alternateKit.length && usesToontrackLayout(row.source)
+      ? {
+          vendorObservations: measureKit(
+            alternateKit.map((note) => ({
+              ...note,
+              midi: toontrackAliases[note.midi] ?? note.midi,
+            })),
+            ppq,
+            duration,
+            true,
+            [],
+          ),
+        }
+      : {}),
+    ...(cellMode && stableMeter && stableMeter in cellBarQuarters
       ? {
           cell: measureCell(
             kit.length ? kit : alternateKit,
             ppq,
             duration,
             row.source.startsWith('Toontrack/') || row.source === 'BFD',
+            cellBarQuarters[stableMeter],
           ),
         }
       : {}),
@@ -396,24 +436,33 @@ function transitionProfiles(notes: Note[], ppq: number) {
   };
 }
 
-/** Count the 4/4 bars in which each percussion role attacks each sixteenth or swung eighth. */
-function measureCell(notes: Note[], ppq: number, duration: number, packClip: boolean) {
+/** Count the bars in which each percussion role attacks each sixteenth or swung eighth. */
+function measureCell(
+  notes: Note[],
+  ppq: number,
+  duration: number,
+  packClip: boolean,
+  barQuarters: number,
+) {
   const quarterNotes = duration / ppq;
+  // A short pack clip may end in silence, as in the 4/4 groove measurement.
   const barCount =
-    packClip && quarterNotes >= 2 && quarterNotes < 4 ? 1 : Math.floor((quarterNotes + 0.08) / 4);
+    packClip && quarterNotes >= barQuarters / 2 && quarterNotes < barQuarters
+      ? 1
+      : Math.floor((quarterNotes + 0.08) / barQuarters);
   const bars: Set<string>[] = Array.from({ length: Math.min(1024, barCount) }, () => new Set());
   const sizes = bars.map(() => 0);
   for (const note of notes) {
     const beats = note.ticks / ppq;
-    const index = Math.floor((beats + 0.04) / 4);
+    const index = Math.floor((beats + 0.04) / barQuarters);
     const bar = bars[index];
     if (!bar) continue;
     sizes[index] += 1;
     const role = cellRoles[note.midi];
     if (!role) continue;
-    const offset = Math.max(0, beats - 4 * index);
+    const offset = Math.max(0, beats - barQuarters * index);
     const step = Math.round(offset * 4);
-    if (step < 16 && Math.abs(offset * 4 - step) <= 0.24) bar.add(`${role}${step}`);
+    if (step < barQuarters * 4 && Math.abs(offset * 4 - step) <= 0.24) bar.add(`${role}${step}`);
     else if (Math.abs((offset % 1) - 2 / 3) <= 0.06) bar.add(`${role}S${Math.floor(offset)}`);
   }
   const hits: Record<string, number> = {};

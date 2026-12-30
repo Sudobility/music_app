@@ -5,14 +5,14 @@ The [whole-corpus filename and groove index](patterns-filename-index.md) applies
 
 The second pass profiled **158,005 byte-distinct MIDI files and archive members**. Content hashes matched **158,005 of 158,005** distinct MIDI files decoded in the first pass. Repeated copies share one result. 0 first-pass hashes are missing from this pass.
 
-The generator catalog uses **65 patterns across 16 genres** from this pass, after the [category widening](#category-widening) added 16 and the [other-channel packs](#general-midi-packs-on-other-channels) added 8. It also retains 1 earlier pattern name for saved project locks. The figures count groups with enough evidence to use, rather than each unique MIDI bar or rendition.
+The generator catalog uses **71 category patterns across 17 genres** from this pass. The [category widening](#category-widening) added 16, the [other-channel packs](#general-midi-packs-on-other-channels) added 8, the [Toontrack layout](#toontrack-libraries-with-the-documented-layout) added 4, and the [dance pack](#dance-music) added 2. It also retains 1 earlier pattern name for saved project locks. Seven [percussion cells](#percussion-cells) and the 86 [filename families](patterns-filename-index.md#using-the-index-for-generation) bring the generator to 165 measured grooves. The figures count groups with enough evidence to use, rather than each unique MIDI bar or rendition.
 
 ## Evidence and coverage
 
 - 158,002 streams had quarter-note-based role statistics. 3 used SMPTE timecode or independent sequences, so their event counts are recorded separately from musical-grid statistics.
-- The kit-pattern extractor found candidate patterns in 36,815 files, including 4,106 single-track clips from General MIDI-layout packs. The runtime catalog uses compatible 4/4 charts with a General MIDI kit and a corroborating genre label.
+- The kit-pattern extractor found candidate patterns in 43,241 files. That includes 4,106 single-track clips from General MIDI-layout packs and 6,484 from libraries measured with Toontrack's documented layout. The runtime catalog uses compatible 4/4 charts with a General MIDI kit and a corroborating genre label.
 - 91,348 files had no reliable genre from their folder or filename. Their musical statistics still count in the corpus summary. They do not vote for a specific genre.
-- Groove evidence uses at least ten distinct normalized event streams and 32 bars. The usual gate is two source groups. Explicitly labeled Drum and Bass, Speed Garage, Breakbeat House, Soul, Fusion, and Punk packs can supply pack-specific patterns. Identical event streams and byte-identical files receive a single vote.
+- Groove evidence uses at least ten distinct normalized event streams and 32 bars. The usual gate is two source groups. Explicitly labeled Drum and Bass, Speed Garage, Breakbeat House, Soul, Fusion, Punk, and Dance packs can supply pack-specific patterns. Identical event streams and byte-identical files receive a single vote.
 
 ## Track roles across the collection
 
@@ -43,19 +43,20 @@ Roles are inferred from General MIDI programs and simultaneous onsets. A chord-r
 
 | Genre       | Patterns                                                                                                                                                                                               | Supporting bars | Patterns with measured bass alignment |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------: | ------------------------------------: |
-| blues       | Blues backbeat pocket, Blues offbeat-kick backbeat, Blues four-beat pulse, Blues half-time pocket, Blues shuffle backbeat, Blues sixteenth-hat backbeat, Blues ride-led swing, Blues two-beat backbeat |          32,035 |                                     8 |
+| blues       | Blues backbeat pocket, Blues offbeat-kick backbeat, Blues four-beat pulse, Blues half-time pocket, Blues shuffle backbeat, Blues sixteenth-hat backbeat, Blues ride-led swing, Blues two-beat backbeat |          32,894 |                                     8 |
 | country     | Country backbeat pocket, Country four-beat pulse, Country shuffle backbeat, Country ride-led swing, Country two-beat backbeat                                                                          |           6,709 |                                     0 |
 | disco       | Four-beat disco pocket, Disco open-hat four-beat pulse                                                                                                                                                 |           3,780 |                                     1 |
 | drumAndBass | Drum and bass broken pocket, Drum and bass offbeat-kick backbeat, Drum and bass half-time pocket, Rolling drum and bass pocket                                                                         |           1,099 |                                     0 |
-| funk        | Funk pocket, Funk offbeat-kick backbeat, Funk half-time pocket, Sixteenth-hat funk pocket, Funk two-beat backbeat                                                                                      |           2,946 |                                     1 |
-| heavyMetal  | Metal backbeat pocket, Metal offbeat-kick backbeat, Metal four-beat pulse, Metal half-time pocket, Metal open-hat four-beat pulse, Metal sixteenth-hat backbeat, Metal two-beat backbeat               |           6,837 |                                     4 |
-| hipHop      | Hip-hop backbeat, Hip-hop offbeat-kick backbeat, Sixteenth-hat hip-hop backbeat                                                                                                                        |           2,357 |                                     0 |
+| edm         | Dance four-beat pulse, Dance open-hat four-beat pulse                                                                                                                                                  |             333 |                                     0 |
+| funk        | Funk pocket, Funk offbeat-kick backbeat, Funk four-beat pulse, Funk half-time pocket, Funk open-hat four-beat pulse, Sixteenth-hat funk pocket, Funk two-beat backbeat                                 |           5,877 |                                     1 |
+| heavyMetal  | Metal backbeat pocket, Metal offbeat-kick backbeat, Metal four-beat pulse, Metal half-time pocket, Metal open-hat four-beat pulse, Metal sixteenth-hat backbeat, Metal two-beat backbeat               |          12,663 |                                     4 |
+| hipHop      | Hip-hop backbeat, Hip-hop offbeat-kick backbeat, Sixteenth-hat hip-hop backbeat                                                                                                                        |           2,395 |                                     0 |
 | house       | Four-beat house pocket, House open-hat four-beat pulse                                                                                                                                                 |             509 |                                     0 |
-| jazz        | Jazz four-beat pulse, Jazz shuffle backbeat, Ride-led swing pocket                                                                                                                                     |           4,165 |                                     2 |
-| jazzFusion  | Fusion sixteenth-hat backbeat                                                                                                                                                                          |              37 |                                     0 |
-| pop         | Pop backbeat pocket, Pop offbeat-kick backbeat, Pop four-beat pulse, Pop half-time pocket, Pop open-hat four-beat pulse, Pop shuffle backbeat, Pop sixteenth-hat backbeat, Pop two-beat backbeat       |          48,502 |                                     8 |
+| jazz        | Jazz four-beat pulse, Jazz shuffle backbeat, Ride-led swing pocket                                                                                                                                     |           4,394 |                                     2 |
+| jazzFusion  | Fusion backbeat pocket, Fusion sixteenth-hat backbeat, Fusion two-beat backbeat                                                                                                                        |             284 |                                     0 |
+| pop         | Pop backbeat pocket, Pop offbeat-kick backbeat, Pop four-beat pulse, Pop half-time pocket, Pop open-hat four-beat pulse, Pop shuffle backbeat, Pop sixteenth-hat backbeat, Pop two-beat backbeat       |          48,453 |                                     8 |
 | punk        | Punk backbeat pocket                                                                                                                                                                                   |              82 |                                     0 |
-| rock        | Straight rock pocket, Rock offbeat-kick backbeat, Rock four-beat pulse, Rock half-time pocket, Rock open-hat four-beat pulse, Rock shuffle backbeat, Driving rock pocket, Rock two-beat backbeat       |         156,799 |                                     6 |
+| rock        | Straight rock pocket, Rock offbeat-kick backbeat, Rock four-beat pulse, Rock half-time pocket, Rock open-hat four-beat pulse, Rock shuffle backbeat, Driving rock pocket, Rock two-beat backbeat       |         162,304 |                                     6 |
 | soul        | Soul backbeat pocket, Soul offbeat-kick backbeat, Soul sixteenth-hat backbeat, Soul two-beat backbeat                                                                                                  |           1,360 |                                     0 |
 | speedGarage | Four-beat garage pocket, Speed garage open-hat four-beat pulse                                                                                                                                         |             129 |                                     0 |
 | techno      | Techno four-beat pulse, Techno open-hat four-beat pulse                                                                                                                                                |           6,552 |                                     0 |
@@ -94,29 +95,56 @@ The change adds 4,106 files to the evidence for existing patterns and adjusts th
 | soul        | Offbeat-kick backbeat, sixteenth-hat backbeat, two-beat backbeat | 16–39 streams across three or four groups |
 | punk        | Backbeat pocket                                                  | 65 streams, one explicitly labeled folder |
 
-The two earlier Drum and Bass patterns and the Soul backbeat now rest on three or four source groups. Drum-pack folders named jungle, soul, R&B, Motown, trance, or trap also count toward those genres. With the 1 retained name and the 86 [filename families](patterns-filename-index.md#using-the-index-for-generation), the generator has 152 measured grooves.
+The two earlier Drum and Bass patterns and the Soul backbeat now rest on three or four source groups. Drum-pack folders named jungle, soul, R&B, Motown, trance, or trap also count toward those genres.
 
-## Styles still without a measured pattern
+## Toontrack libraries with the documented layout
 
-The backbeat classifier cannot describe styles defined by cross-stick, hand percussion, or a march pulse. `scripts/midi-corpus/style_cells.py` measures a recurring percussion cell for them. It records the share of bars in which each General MIDI percussion role attacks each sixteenth or swung eighth, then keeps attacks present in at least 60% of bars as the core.
+The EZX and EZdrummer libraries and the New York Avatar kit keep the General MIDI kit notes and put hi-hat articulations elsewhere, so the General MIDI reading missed most of their hi-hats. The extractor now aliases the hi-hat and snare-edge notes of Toontrack's extended General MIDI layout: closed and tight hats (22, 62–65), open hats (17, 24–26, 60), pedal (21), and snare edge (33). The note names come from the published Superior Drummer layout, with C1 as note 36. A Toontrack moderator describes the "Toontrack extended GM layout" as shared by its MIDI catalog. [Cubase: How To Create Drum Maps](https://www.soundonsound.com/node/4908986) · [Toontrack forum](https://toontrack.com/forums/topic/how-to-assign-the-drum-kits-pieces-to-the-midi-keyboard/page/2)
 
-| Style        | Candidate 4/4 kit streams | Source groups with three or more |
-| ------------ | ------------------------: | -------------------------------: |
-| Samba        |                       328 |                                6 |
-| Salsa, mambo |                       100 |                                6 |
-| Dance (EDM)  |                        79 |                                2 |
-| Bossa nova   |                        62 |                                5 |
-| Reggae       |                        42 |                                4 |
-| Rumba        |                        40 |                                5 |
-| March        |                        34 |                                6 |
-| Cha-cha-cha  |                        27 |                                2 |
-| Tango        |                        20 |                                3 |
+The pass measured 10,303 labeled clips again and 6,484 yielded groove bars. Over those clips the layout raised sixteenth-hat bars from 158 to 639, open-hat four-beat bars from 1 to 541, and shuffle bars from 153 to 538. Drumkit From Hell keeps its own map and Latin Percussion is excluded.
 
-The labels match folder and file names, so a dance name in a song title counts. The cell pass selected about 800 candidate files (under 24 MB) but has not run. On 2026-12-29 every corpus file was evicted from local storage, and iCloud did not deliver any requested file within fifteen minutes. The pass can run once the files are local again.
+The added evidence reaches 32 existing patterns without changing a name or core attack. It adds Funk four-beat pulse, Funk open-hat four-beat pulse, Fusion backbeat pocket, and Fusion two-beat backbeat. Fusion now rests on three source groups.
 
-Bolero, bebop, gospel, trance, swing, and Bollywood have candidates from only one source group or fewer than three files in any group, so they cannot pass the two-group gate. Lo-fi, trap, electro swing, and bluegrass have fewer than five labeled kit files. Classical, baroque, ragtime, ambient, new age, and cinematic styles have no kit groove to measure. Eight-Bar Blues stays authored.
+The layout is not yet applied to the filename families, so the family sets that lack channel-10 drums are still unmeasured.
 
-The live adherence probe has not been run against any of the 24 new patterns.
+## Dance music
+
+Folders named dance, eurodance, or EDM label their contents when no other genre label applies. One explicitly labeled dance pack supplies Dance four-beat pulse (29 streams, 196 bars) and Dance open-hat four-beat pulse (15 streams, 137 bars). Its backbeat variants are left out, as for house and techno.
+
+## Percussion cells
+
+The backbeat classifier cannot describe styles defined by cross-stick, hand percussion, or a march pulse. `scripts/midi-corpus/style_cells.py` measures a recurring percussion cell for them in 4/4, 2/4, and 6/8. It records the share of bars in which each General MIDI percussion role attacks each sixteenth or swung eighth. Each source group gets equal weight and the usual evidence gate applies.
+
+A cell has two parts. The **core** holds attacks present in at least 60% of bars across all labeled kits. A **layer** holds the attacks of one instrument, measured only among the kits where that instrument is a steady part, and needs its own ten streams in two groups. A cell needs two core attacks or two layers.
+
+| Cell              | Streams |   Bars | Groups | Core                                                         | Layers                                            |
+| ----------------- | ------: | -----: | -----: | ------------------------------------------------------------ | ------------------------------------------------- |
+| Samba             |     315 | 27,070 |      6 | Kick on beats 1 and 3                                        | Hat, tom, tambourine, bongo, conga, agogo, shaker |
+| Samba in two-four |     117 | 16,454 |      2 | Kick on 1, the sixteenth before 2, 2, and the last sixteenth | Pedal hat, ride                                   |
+| Salsa             |      90 |  3,695 |      6 | None                                                         | Kick, hat, cowbell, bongo, conga, shaker, güiro   |
+| Bossa nova        |      54 |    603 |      5 | Kick on beats 1 and 3, hat on 2 and 4                        | Hat, ride                                         |
+| Reggae            |      39 |  1,399 |      4 | Kick on beat 3, hat on all four beats                        | Snare on beat 3                                   |
+| March             |      27 |    918 |      6 | Snare on beats 2 and 4                                       | Kick on all four beats, snare, tom                |
+| Cha-cha-cha       |      21 |  1,226 |      2 | Kick on beat 1                                               | Hat on 2 and 4, cowbell on beats 2, 3, and 4      |
+
+The reggae cell is a one drop. The salsa güiro layer is the long-short-short figure on beats 1, 2, the "and" of 2, 3, 4, and the "and" of 4. No attack is shared by every salsa ensemble, so the salsa cell has layers only and nothing is enforced bar by bar.
+
+Whole-pattern clustering was tried first for the clave styles. It split them into small groups that each came from one source, and none passed the gate.
+
+The generator offers each cell as "Measured samba cell" and so on. A cell is one consensus pattern, so it is rolled alongside the genre's authored grooves. A measured family replaces them when a kit is present. The same holds for a genre whose category patterns total fewer than 100 supporting bars, which today is punk.
+
+| Style                         | Outcome                                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Rumba                         | Left out. Its labeled kits are ballroom and blues rumbas on a drum kit, and the generator's rumba is Cuban hand percussion. |
+| March in 2/4, salsa in 2/4    | One source group each.                                                                                                      |
+| March in 6/8                  | No labeled stream.                                                                                                          |
+| Bolero, bebop, gospel, trance | One source group each.                                                                                                      |
+| Swing, Bollywood              | Fewer than three streams in any source group.                                                                               |
+| Tango                         | Left out. The generator writes tango without a kit.                                                                         |
+
+The corpus files were cloud-only on 2026-12-29 and iCloud did not deliver them. The passes ran from the local archive of the collection instead. `scripts/midi-corpus/local_copy.py` extracts the candidates and checks each against its recorded SHA-256.
+
+Lo-fi, trap, electro swing, and bluegrass have fewer than five labeled kit files. Classical, baroque, ragtime, ambient, new age, and cinematic styles have no kit groove to measure. Eight-Bar Blues stays authored.
 
 ## Reproduce
 
@@ -129,6 +157,14 @@ python3 scripts/midi-corpus/run.py "$PROFILE_DB" --workers 8
 python3 scripts/midi-corpus/archives.py "$PROFILE_DB"
 python3 scripts/midi-corpus/retry_archives.py "$PROFILE_DB" --unar
 python3 scripts/midi-corpus/verify_profiles.py "$CORPUS_DB" "$PROFILE_DB"
-python3 scripts/midi-corpus/expand_catalog.py "$PROFILE_DB" "$PREVIOUS_CATALOG" --summary "$PROFILE_SUMMARY"
-python3 scripts/midi-corpus/style_cells.py "$PROFILE_DB" --rates
+# Only when the collection is cloud-only: extract and verify the candidates from a local archive.
+python3 scripts/midi-corpus/local_copy.py "$PROFILE_DB" "$ARCHIVE" "$LOCAL_ROOT" --vendor
+python3 scripts/midi-corpus/local_copy.py "$PROFILE_DB" "$ARCHIVE" "$LOCAL_ROOT"
+python3 scripts/midi-corpus/vendor_supplement.py "$PROFILE_DB" --root "$LOCAL_ROOT" > "$VENDOR_SUPPLEMENT"
+python3 scripts/midi-corpus/expand_catalog.py "$PROFILE_DB" "$PREVIOUS_CATALOG" \
+  --supplement "$VENDOR_SUPPLEMENT" --summary "$PROFILE_SUMMARY"
+python3 scripts/midi-corpus/style_cells.py "$PROFILE_DB" --root "$LOCAL_ROOT" \
+  > ../music_api/src/services/generation/style-cells.json
+python3 scripts/midi-corpus/export_groove_previews.py ../music_api/src/services/generation \
+  > ../music_lib/src/services/generation/groove-previews.json
 ```

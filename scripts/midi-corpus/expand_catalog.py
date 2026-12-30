@@ -32,6 +32,7 @@ CATEGORIES = {
     "techno": DANCE,
     "trance": DANCE,
     "disco": DANCE,
+    "edm": DANCE,
     "reggae": ("oneDrop",),
     "hipHop": CLUB,
     "drumAndBass": CLUB,
@@ -47,7 +48,7 @@ GENRE_NAMES = {
     "funk": "Funk", "soul": "Soul", "jazz": "Jazz", "bebop": "Bebop",
     "swing": "Swing", "jazzFusion": "Fusion", "jazzFunk": "Jazz-funk",
     "blues": "Blues", "eightBarBlues": "Eight-bar blues", "country": "Country",
-    "house": "House", "techno": "Techno", "trance": "Trance", "disco": "Disco",
+    "house": "House", "techno": "Techno", "trance": "Trance", "disco": "Disco", "edm": "Dance",
     "reggae": "Reggae", "hipHop": "Hip-hop", "drumAndBass": "Drum and bass",
     "speedGarage": "Speed garage", "breakbeatHouse": "Breakbeat house", "trap": "Trap",
     "lofi": "Lo-fi", "gospel": "Gospel",
@@ -66,8 +67,8 @@ ANCHORS = {
     "twoBeatBackbeat": {"kick": [0, 960], "snare": [480, 1440]},
     "oneDrop": {"kick": [960], "snare": [960]},
 }
-# Soul, Fusion and Punk are explicitly labeled folders within a drum library.
-PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse", "soul", "jazzFusion", "punk"}
+# Soul, Fusion, Punk and Dance are explicitly labeled folders or packs within a drum library.
+PACK_SPECIFIC = {"drumAndBass", "speedGarage", "breakbeatHouse", "soul", "jazzFusion", "punk", "edm"}
 ROLE_KEYS = ("kick", "snare", "hat", "openHat", "pedal", "ride")
 # Labels that are reliable as drum-pack folder names but too loose for song titles.
 PACK_TAGS = tuple((style, re.compile(pattern, re.I)) for style, pattern in (
@@ -76,6 +77,8 @@ PACK_TAGS = tuple((style, re.compile(pattern, re.I)) for style, pattern in (
     ("trance", r"(?:^|[/ _@.-])trance(?:[/ _@.-]|$)"),
     ("trap", r"(?:^|[/ _@.-])trap(?:[/ _@.-]|$)"),
 ))
+# A folder named for dance music labels everything in it. A file name does not.
+FOLDER_TAGS = (("edm", re.compile(r"(?:^|/)[^/]*(?:\bedm\b|eurodance|\bdance\b|舞曲)[^/]*/", re.I)),)
 GM_KIT_RANGE = range(35, 60)
 
 
@@ -106,10 +109,11 @@ def available_rows(db):
 
 
 def broaden_style(path, style, pack=False):
-    if pack and style == "unknown":
-        lower = path.lower()
-        style = next((key for key, regex in PACK_TAGS if regex.search(lower)), style)
     automatic, _, _ = classify(path)
+    if style == "unknown" and automatic == "unknown":
+        lower = path.lower()
+        tags = (PACK_TAGS if pack else ()) + FOLDER_TAGS
+        return next((key for key, regex in tags if regex.search(lower)), style)
     # Refresh the explicit style tags when the first inventory predates them.
     if automatic in CATEGORIES and (style == "unknown" or automatic in {
         "jazzFusion", "newAge", "latinBolero", "chaChaCha", "cubanRumba", "gospel",
@@ -119,7 +123,8 @@ def broaden_style(path, style, pack=False):
     return style
 
 
-def collect(database):
+def collect(database, supplement=None):
+    supplement = supplement or {}
     grouped = defaultdict(lambda: defaultdict(list))
     coverage = Counter()
     role_totals = defaultdict(Counter)
@@ -173,13 +178,16 @@ def collect(database):
                     per_style[f"interval{index}"] += amount
             # A pack with a General MIDI layout counts even when its clips sit on another channel.
             mapped = row.get("kitNotes") or (row.get("alternateKit") and source in gm_packs)
-            if not mapped or row["meter"] != "4/4" or use == "fill":
+            # A library with a documented layout was measured again with that layout.
+            remapped = supplement.get(row["hash"])
+            if not (mapped or remapped) or row["meter"] != "4/4" or use == "fill":
                 continue
-            profiles = (row.get("observations") or {}).get("profiles", {})
+            profiles = remapped or (row.get("observations") or {}).get("profiles", {})
             if not profiles:
                 continue
             coverage["eligibleDrumFiles"] += 1
             coverage["alternateChannelDrumFiles"] += 0 if row.get("kitNotes") else 1
+            coverage["vendorLayoutDrumFiles"] += 1 if remapped else 0
             if style not in CATEGORIES:
                 continue
             # Equivalent exports and mirrored roots are a single vote.
@@ -258,8 +266,10 @@ def main():
     parser.add_argument("previous", type=Path)
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--supplement", type=Path, help="vendor_supplement.py output")
     args = parser.parse_args()
-    grouped, coverage, roles, genre_roles, styles, meters = collect(args.database)
+    supplement = json.loads(args.supplement.read_text())["profiles"] if args.supplement else None
+    grouped, coverage, roles, genre_roles, styles, meters = collect(args.database, supplement)
     if not args.preview and (coverage["pendingLoose"] or coverage["checkedArchives"] != coverage["expectedArchives"]):
         parser.error("complete the loose-file and archive passes before generating a final catalog")
     catalog = patterns(grouped, json.loads(args.previous.read_text()))

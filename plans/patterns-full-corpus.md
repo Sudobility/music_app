@@ -83,7 +83,7 @@ The SQLite checkpoint contains private source paths and per-file measurements. K
 
 ```sh
 CORPUS_ROOT="$HOME/Library/Mobile Documents/com~apple~CloudDocs/40万MIDI素材(有分类目录）"
-CORPUS_DB="/private/tmp/moosiac-midi-corpus.VG4uEv/corpus.sqlite"
+CORPUS_DB="$HOME/Library/Caches/moosiac-patterns/corpus.sqlite"
 python3 scripts/midi-corpus/inventory.py "$CORPUS_ROOT" "$CORPUS_DB"
 python3 scripts/midi-corpus/probe.py "$CORPUS_DB"
 python3 scripts/midi-corpus/run.py "$CORPUS_DB" --workers 8
@@ -91,6 +91,6 @@ python3 scripts/midi-corpus/archives.py "$CORPUS_DB"
 python3 scripts/midi-corpus/retry_archives.py "$CORPUS_DB"
 python3 scripts/midi-corpus/retry_archives.py "$CORPUS_DB" --unar
 python3 scripts/midi-corpus/retry_archives.py "$CORPUS_DB" --repair-zip
-python3 scripts/midi-corpus/report.py "$CORPUS_DB" > /private/tmp/moosiac-corpus-summary.json
-python3 scripts/midi-corpus/render.py /private/tmp/moosiac-corpus-summary.json
+python3 scripts/midi-corpus/report.py "$CORPUS_DB" > $HOME/Library/Caches/moosiac-patterns/summary.json
+python3 scripts/midi-corpus/render.py $HOME/Library/Caches/moosiac-patterns/summary.json
 ```

@@ -100,7 +100,7 @@ python3 scripts/midi-corpus/filename_variations.py "$FILENAME_INDEX" "$PROFILE_D
 
 Keep the supplemental checkpoint local. It includes fingerprints and bank labels used to validate and group clips.
 
-The queryable SQLite index is at `/private/tmp/moosiac-midi-corpus.VG4uEv/filename-labels.sqlite`. It contains private file paths and labels. The report contains aggregates and can be shared separately.
+The queryable SQLite index is at `$HOME/Library/Caches/moosiac-patterns/filename-labels.sqlite`. It contains private file paths and labels. The report contains aggregates and can be shared separately.
 
 ```sh
 python3 scripts/midi-corpus/filename_index.py "$CORPUS_DB" "$PROFILE_DB" "$FILENAME_INDEX"

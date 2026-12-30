@@ -8,12 +8,16 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("api_generation", type=Path)
 args = parser.parse_args()
 genres = defaultdict(list)
-for name in ("corpus-grooves.json", "filename-grooves.json"):
+for name in ("corpus-grooves.json", "filename-grooves.json", "style-cells.json"):
     data = json.loads((args.api_generation / name).read_text())
     for style, values in data["genres"].items():
         for value in values:
-            genres[style].append({key: value[key] for key in ("name", "category", "anchors", "optional")}
-                                 | {"meter": "4/4"})
+            preview = {key: value[key] for key in ("name", "category", "anchors", "optional")}
+            # A cell's audition sounds the instruments measured among the kits that use them.
+            for role, layer in value.get("layers", {}).items():
+                preview["anchors"] = preview["anchors"] | {
+                    role: sorted({*preview["anchors"].get(role, ()), *layer["core"]})}
+            genres[style].append(preview | {"meter": value.get("meter", "4/4")})
 # Include the meter-specific recipes maintained by corpus-grooves.ts.
 specialties = json.loads((args.api_generation / "extended-catalog.json").read_text())["specialties"]
 for style, values in specialties.items():
