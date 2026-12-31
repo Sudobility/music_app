@@ -312,7 +312,11 @@ export async function viewportPointForId(
 /** Asserts the notation canvas actually painted pixels (canvas smoke check: a broken draw would leave it fully transparent). */
 export async function expectCanvasPainted(page: Page): Promise<void> {
   const painted = await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="score-canvas"]');
+    // `score-canvas` is the layered canvas's wrapper; the staves, the notes of
+    // every track but the active one and the gutter are on its `base` layer.
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      '[data-testid="score-canvas"] [data-layer="base"] canvas',
+    );
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return false;
     const w = Math.min(canvas.width, 400);

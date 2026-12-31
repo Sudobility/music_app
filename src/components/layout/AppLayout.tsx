@@ -1,6 +1,7 @@
 /**
- * The web host's editor shell: the shared `AppLayout` from
- * `@sudobility/music_ui`, with this app's composition supplied.
+ * The web host's editor shell: the shared `ProjectEditor` from
+ * `@sudobility/music_ui` (the project workflow around the library's one
+ * `AppLayout` arrangement), with this app's composition supplied.
  *
  * The library owns the three-pane layout, the app bar and its menus, the
  * transport, the status bar, and every shared dialog. What this wrapper injects
@@ -18,7 +19,7 @@
  */
 import { useMemo } from 'react';
 import type { ComponentProps } from 'react';
-import { AppLayout as LibAppLayout } from '@sudobility/music_ui';
+import { ProjectEditor } from '@sudobility/music_ui';
 import { useCurrentLanguage } from '@/hooks/useLocalizedNavigate';
 import { useMusicHookContext } from '@/app/AuthContext';
 import { getAppServices, SOUNDFONT_ASSETS } from '@/config/initialize';
@@ -30,7 +31,7 @@ import { ScoreEditorView } from '@/features/score-editor/ScoreEditorView';
 import { CreditBadge } from '@/features/credits/CreditBadge';
 import { DeveloperSettingsDialog } from '@/components/dialogs/DeveloperSettingsDialog';
 
-export type AppLayoutProps = Pick<ComponentProps<typeof LibAppLayout>, 'store' | 'onNavigate'>;
+export type AppLayoutProps = Pick<ComponentProps<typeof ProjectEditor>, 'store' | 'onNavigate'>;
 
 export function AppLayout(props: AppLayoutProps) {
   const lang = useCurrentLanguage();
@@ -50,8 +51,9 @@ export function AppLayout(props: AppLayoutProps) {
   }, []);
 
   return (
-    <LibAppLayout
+    <ProjectEditor
       {...props}
+      siteOrigin={window.location.origin}
       lang={lang}
       hookContext={hookContext}
       controller={playbackController}

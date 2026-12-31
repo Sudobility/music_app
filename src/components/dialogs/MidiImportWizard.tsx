@@ -5,7 +5,7 @@
  * pair comes from `getAppServices().io` and failures go through `reportError`.
  */
 import type { ComponentProps } from 'react';
-import { MidiImportWizard as LibMidiImportWizard } from '@sudobility/music_ui';
+import { MidiFileImportWizard as LibMidiImportWizard } from '@sudobility/music_ui';
 import { getAppServices } from '@/config/initialize';
 import { reportError } from '@/app-library';
 

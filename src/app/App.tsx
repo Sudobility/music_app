@@ -23,6 +23,7 @@ import { SEOHead, SEOHeadProvider } from '@sudobility/seo_lib';
 import { seoHeadConfig } from '@/seoHead';
 import { bindDevicePrefs, useAppStore } from '@/app-library';
 import { getAppServices } from '@/config/initialize';
+import { MusicUiHost } from '@/config/musicUi';
 import { CONSTANTS } from '@/config/constants';
 import type { EditorStoreApi } from '@/app-library';
 
@@ -149,7 +150,10 @@ export function App({ store = useAppStore }: AppProps) {
           <BrowserRouter>
             <SEOHeadProvider config={seoHeadConfig}>
               <SEOHead title={seoHeadConfig.appName} description={seoHeadConfig.appName} />
-              <AppRoutes store={store} />
+              {/* The editor UI library's texts, links and toasts. */}
+              <MusicUiHost>
+                <AppRoutes store={store} />
+              </MusicUiHost>
             </SEOHeadProvider>
           </BrowserRouter>
         </AuthProvider>

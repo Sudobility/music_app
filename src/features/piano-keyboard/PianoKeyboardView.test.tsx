@@ -368,7 +368,7 @@ describe('PianoKeyboardView', () => {
     play(store, [asSounding(note)]);
 
     const el = key(container, pitchToMidi(note.pitch));
-    expect(el.style.transform).toContain('translateY');
+    expect(el.style.transform).toBe('translate(0px, 2px)');
     expect(el.style.boxShadow).toContain('inset');
     expect(el.style.backgroundColor).toBe('rgb(21, 101, 192)'); // theme.notePlaying
   });
@@ -578,16 +578,23 @@ describe('playing the keyboard writes notes', () => {
       <PianoKeyboardView midiInput={getAppServices().io.midiInput} store={store} />,
     );
     const board = container.querySelector('[data-testid="piano-keyboard-board"]') as HTMLElement;
-    const box = board.parentElement as HTMLElement;
+    // The board sits in the scroll box's centring row.
+    const box = board.closest('[data-scrollbar="hidden"]') as HTMLElement;
     box.scrollLeft = 300;
     // As a wheel or trackpad leaves it: the drag starts from there.
     fireEvent.scroll(box);
 
-    fireEvent.pointerDown(board, { pointerId: 7, clientX: 500 });
-    fireEvent.pointerMove(board, { pointerId: 7, clientX: 380 });
+    // The strip under the keys is its own element (the last child of the
+    // board, over the label gutter): the drag starts on it.
+    const strip = container.querySelector(
+      '[data-testid="piano-keyboard-scroll-strip"]',
+    ) as HTMLElement;
+    expect(board.contains(strip)).toBe(true);
+    fireEvent.pointerDown(strip, { pointerId: 7, clientX: 500 });
+    fireEvent.pointerMove(strip, { pointerId: 7, clientX: 380 });
     expect(box.scrollLeft).toBe(420);
-    fireEvent.pointerUp(board, { pointerId: 7, clientX: 380 });
-    fireEvent.pointerMove(board, { pointerId: 7, clientX: 100 });
+    fireEvent.pointerUp(strip, { pointerId: 7, clientX: 380 });
+    fireEvent.pointerMove(strip, { pointerId: 7, clientX: 100 });
 
     expect(box.scrollLeft).toBe(420);
     expect(noteOnSpy).not.toHaveBeenCalled();
@@ -599,7 +606,8 @@ describe('playing the keyboard writes notes', () => {
       <PianoKeyboardView midiInput={getAppServices().io.midiInput} store={makeStore()} />,
     );
     const board = container.querySelector('[data-testid="piano-keyboard-board"]') as HTMLElement;
-    const box = board.parentElement as HTMLElement;
+    // The board sits in the scroll box's centring row.
+    const box = board.closest('[data-scrollbar="hidden"]') as HTMLElement;
     box.scrollLeft = 300;
 
     fireEvent.pointerDown(key(container, 60), { pointerId: 1, clientX: 500 });
@@ -619,7 +627,10 @@ describe('playing the keyboard writes notes', () => {
     ) as HTMLElement;
     expect(indicator.style.height).toBe('3px');
     const box = indicator.previousElementSibling as HTMLElement;
-    expect(box.className).toContain('[scrollbar-width:none]');
+    // The design system's `ScrollArea hideScrollbar`: the standard property
+    // as a style, the WebKit rule by the attribute it marks the box with.
+    expect(box.style.scrollbarWidth).toBe('none');
+    expect(box).toHaveAttribute('data-scrollbar', 'hidden');
   });
 
   it('draws 44-wide white keys, centred when they fit', () => {
@@ -628,7 +639,12 @@ describe('playing the keyboard writes notes', () => {
     );
     expect(key(container, 60).style.width).toBe('44px');
     const board = container.querySelector('[data-testid="piano-keyboard-board"]') as HTMLElement;
-    expect(board.className).toContain('mx-auto');
+    // The design system's `ScrollArea centerContent`: a row at least the
+    // box's width that centres a board narrower than it.
+    const row = board.parentElement as HTMLElement;
+    expect(row).toHaveAttribute('data-slot', 'scroll-area-content');
+    expect(row.style.justifyContent).toBe('center');
+    expect(row.style.minWidth).toBe('100%');
     expect(board.style.width).toBe(`${52 * 44}px`);
   });
 });

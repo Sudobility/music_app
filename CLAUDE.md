@@ -25,8 +25,36 @@ layout order and copy are the source of truth, pinned cross-app from the RN side
 - React 19, TypeScript (strict), Vite, React Router
 - **Tailwind** (`@sudobility/design` preset, `darkMode: 'class'`) — **no MUI/Emotion**
 - `@sudobility/components` / `building_blocks` / `auth-components` for shared UI
-- Zustand store, VexFlow rendering (windowed **canvas** via `CanvasScoreRenderer`,
-  one canvas, no per-glyph DOM), soundfont playback (`js-synthesizer`, **not**
+- **`@sudobility/music_ui`**: the editor UI, ONE source shared with the React Native
+  apps: everything is imported from the package root (there is no `/web` or `/native`
+  subpath). That includes the shell (`ProjectEditor` = the project workflow around the
+  one shared `AppLayout` arrangement; `src/components/layout/AppLayout.tsx` wraps it and
+  passes `siteOrigin`), `Toasts`, `PrintView`, the import flows (`FileImportModal`,
+  `MidiFileImportWizard`, `MusicXmlFileImportDialog`), the New Project fields
+  (`ScoreSetupFields`, drawn by `NewProjectDialog`), toolbar, transport, inspector,
+  dialogs, the score editor on the layered canvas, keyboard, icons, host, Navigator.
+  **The library holds no browser code; this app registers it** in
+  `src/config/musicUiServices.ts` (side-effect import of `musicUi.tsx`; the vitest setup
+  loads it in a `beforeAll`, after the test file's `vi.mock`s): `setMusicServices`
+  (media queries, tab foreground, audio outputs, groove audition),
+  `setKeyboardFocusInDialog` (editor keys stand down inside a `[role="dialog"]`),
+  `setFileChooser(WebFileChooser)` (the real, named `<input type="file">` the import
+  flows keep in the DOM: e2e does `getByLabel('MIDI file input').setInputFiles`; a picked
+  file reaches `onFile` as a `PickedFile`, `browserFile(picked)` is its `File`) and
+  `setPrintPageHost(WEB_PRINT_PAGE_HOST)` (`<style>`, one print-resolution canvas per
+  system, `window.print()`, `navigator.languages`). The dev/e2e `window.__scoresmith`
+  handle is published by this app's `ScoreEditorView` wrapper (`debugHandle`; the
+  `import.meta.env` gate lives there, not in the library).
+  `MusicUiHost` (`src/config/musicUi.tsx`) is mounted in `App.tsx` and in
+  `src/test/render.tsx` (component tests import `render` from `@/test/render`); it
+  hands the library the `app` i18n bundle as texts, its icons by name (the heroicons
+  map `ICONS`; a name added to the library's `MusicIconName` is added there),
+  `notify` and navigation. The
+  library ships no stylesheet; Tailwind `content` includes its `dist`. Unpublished
+  siblings are installed with `~/projects/ui/scripts/dev-sync.sh <lib-dir>[,…] .`
+  (a `bun install` undoes it).
+- Zustand store, VexFlow rendering (windowed **canvas** via `CanvasScoreRenderer`, a
+  viewport-pinned layered canvas, no per-glyph DOM), soundfont playback (`js-synthesizer`, **not**
   Tone.js) — all via `music_lib`, never imported directly
 - `@tanstack/react-query` for server state via `music_client`
 - Firebase Auth, or an in-process e2e shim (`VITE_E2E=1` — never enable outside Playwright/dev)
@@ -88,11 +116,19 @@ colours) is `music_drawing`'s (two apps draw the same score); a scroll container
   `main.tsx`'s (and the test setup's) first import, because some `@sudobility/components`
   modules read the theme at load time (`__theme-order.test.tsx`). No MUI/Emotion anywhere —
   dark mode is a Tailwind `dark` class on `<html>` via `applyDocumentTheme()`.
-- **Canvas notation**: `ScoreEditorView` draws through `CanvasScoreRenderer` into a single
-  viewport-pinned canvas; drawing only the visible systems per frame IS the virtualization
-  (O(visible), unbounded scores). All interactions are geometric (`hit-test.ts`) — no
-  `vf-*` DOM. jsdom stubs `getContext` with `createMock2DContext`; e2e resolves ids to
-  coordinates via the dev-only `window.__scoresmith` handle.
+- **Canvas notation**: `ScoreEditorView` draws through `CanvasScoreRenderer` into a
+  viewport-pinned layered canvas (`@sudobility/ui/canvas`): `score-canvas` is the wrapper,
+  its canvases are `[data-layer="base" | "lit" | "caret"] canvas` (the playback caret is
+  the `caret` layer: painted once, moved by `transform`, clipped by its box at the gutter;
+  there is no `playback-caret` element). `score-editor-scroll` is the scroll box,
+  `score-editor-canvas` a filler over the sheet (size, role and handlers are on its
+  parent). The scroller measures its box at layout / resize, not on scroll; a jump scroll
+  assigns `scrollTop`, only an animated follow calls `scrollTo({behavior:'smooth'})`.
+  Drawing only the visible systems per frame IS the virtualization (O(visible), unbounded
+  scores). All interactions are geometric (`hit-test.ts`) — no `vf-*` DOM. Editor keys
+  listen on `document` (tests fire at `document.body`, not `window`). jsdom stubs
+  `getContext` with `createMock2DContext`; e2e resolves ids to coordinates via the
+  dev-only `window.__scoresmith` handle.
 - **Note state is colour, not an overlay**: `buildNoteColors` maps `eventId → role`
   applied via VexFlow `setStyle`; an inactive track dims whole; only the active track's
   sounding notes light up. Colours are the literal-hex render themes (shared with the

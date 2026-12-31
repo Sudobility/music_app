@@ -34,7 +34,10 @@ test.describe('caret-anchored selection', () => {
     // A note click selects exactly that note and shows the caret.
     await clickNoteGroup(page, groups[0]);
     await expect(status).toContainText('1 note selected');
-    await expect(page.getByTestId('playback-caret')).toBeVisible();
+    // The caret is the layered canvas's `caret` layer: shown is opacity 1.
+    const caret = page.locator('[data-testid="score-canvas"] [data-layer="caret"] canvas');
+    await expect(caret).toBeVisible();
+    await expect(caret).toHaveCSS('opacity', '1');
 
     // Cmd-click extends from the caret to the clicked note.
     await clickNoteGroup(page, groups[3], { meta: true });

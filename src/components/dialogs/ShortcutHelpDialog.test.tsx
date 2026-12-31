@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { render } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { ShortcutHelpDialog } from '@/components/dialogs/ShortcutHelpDialog';
 
@@ -23,7 +24,9 @@ describe('ShortcutHelpDialog', () => {
     // width for all twenty-four rows and squeezes every description beside it.
     render(<ShortcutHelpDialog open onClose={vi.fn()} />);
 
-    const row = screen.getByText('Ctrl/Cmd+Home').closest('tr')!;
+    // The table is ARIA roles on the shared library's boxes (one source for
+    // web and React Native), not a `<table>`.
+    const row = screen.getByText('Ctrl/Cmd+Home').closest<HTMLElement>('[role="row"]')!;
     expect(within(row).getByText('Ctrl/Cmd+End')).toBeInTheDocument();
     // The separator is gone, which is what proves they are on separate lines
     // rather than in one run of text.

@@ -82,6 +82,7 @@ import { MidiImportWizard } from '@/components/dialogs/MidiImportWizard';
 import { MusicXmlImportDialog } from '@/components/dialogs/MusicXmlImportDialog';
 import { AudioImportDialog } from '@/components/dialogs/AudioImportDialog';
 import { FileImportModal } from '@sudobility/music_ui';
+import { browserFile } from '@/config/musicUiServices';
 import { PendingButton } from '@sudobility/music_ui';
 import { usePendingAction, usePendingKeys } from '@sudobility/music_ui';
 
@@ -815,7 +816,7 @@ export function DashboardPage({ store = useAppStore, onNavigate }: DashboardPage
         title={t('dashboard.importModule')}
         accept=".mod,.dsm,.s3m,.xm,.it,.mptm,audio/mod,application/octet-stream"
         fileKind={t('dashboard.moduleFileKind')}
-        onFile={(file) => void handleImportModFile(file)}
+        onFile={(picked) => void handleImportModFile(browserFile(picked))}
         busy={modBusy}
         busyLabel={t('dashboard.decodingModule')}
         error={modError}
@@ -833,7 +834,7 @@ export function DashboardPage({ store = useAppStore, onNavigate }: DashboardPage
         title={t('dashboard.importProject')}
         accept={[...DOCUMENT_EXTENSIONS.map((ext) => `.${ext}`), 'application/json'].join(',')}
         fileKind={t('dashboard.projectFileKind')}
-        onFile={(file) => void handleImportJsonFile(file)}
+        onFile={(picked) => void handleImportJsonFile(browserFile(picked))}
         busy={jsonBusy}
         busyLabel={t('dashboard.readingProject')}
         error={jsonError}

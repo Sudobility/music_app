@@ -44,6 +44,8 @@ ROLES = ("kick", "snare", "stick", "clap", "hat", "openHat", "pedal", "ride", "t
          "cowbell", "bongo", "conga", "timbale", "agogo", "shaker", "guiro", "clave", "woodblock",
          "cuica", "triangle")
 CORE, OPTIONAL = 60, 25
+# One source group can stand alone when it holds this many distinct streams and bars.
+SINGLE_SOURCE_FILES, SINGLE_SOURCE_BARS = 20, 200
 METERS = ("4/4", "2/4", "6/8")
 METER_WORDS = {"2/4": "two-four", "6/8": "six-eight"}
 
@@ -76,11 +78,15 @@ def tick(key):
     return role, int(index) * 480 + 320 if swung else int(index) * 120
 
 
-def gated(packs):
+def gated(packs, single=False):
+    """Apply the evidence gate. `single` admits one large source group, at lower confidence."""
     packs = {name: rows for name, rows in packs.items() if len(rows) >= 3}
     rows = [row for pack in packs.values() for row in pack]
     evidence = dict(files=len(rows), bars=sum(row["bars"] for row in rows), packs=len(packs))
-    return (packs if len(rows) >= 10 and evidence["bars"] >= 32 and len(packs) >= 2 else None), evidence
+    passed = len(rows) >= 10 and evidence["bars"] >= 32 and len(packs) >= 2
+    if single and len(packs) == 1 and len(rows) >= SINGLE_SOURCE_FILES and evidence["bars"] >= SINGLE_SOURCE_BARS:
+        passed = True
+    return (packs if passed else None), evidence
 
 
 def role_rates(packs):
@@ -109,7 +115,7 @@ def cells(measured):
     catalog, rejected = defaultdict(list), {}
     for (style, meter), sources in sorted(measured.items()):
         label = style if meter == "4/4" else f"{style} {meter}"
-        packs, evidence = gated(sources)
+        packs, evidence = gated(sources, single=True)
         if not packs:
             rejected[label] = evidence | {"reason": "evidence gate"}
             continue
@@ -125,7 +131,7 @@ def cells(measured):
         layers = {}
         for role in ROLES:
             users, proof = gated({name: [row for row in rows if plays(row, role)]
-                                  for name, rows in sources.items()})
+                                  for name, rows in sources.items()}, single=len(packs) == 1)
             if not users:
                 continue
             core, extra = split(role_rates(users)[role], anchors.get(role, ()))

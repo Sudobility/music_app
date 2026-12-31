@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import tempfile
 
+import family_supplement
 import style_cells
 import vendor_supplement
 
@@ -22,11 +23,18 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("--vendor", action="store_true", help="the vendor_supplement.py candidates")
+    parser.add_argument("--family", nargs=2, type=Path, metavar=("FILENAME_INDEX", "INVENTORY"),
+                        help="the family_supplement.py clips")
     args = parser.parse_args()
-    with sqlite3.connect(args.profiles, timeout=60) as db:
-        rows = [row for row, _ in (vendor_supplement if args.vendor else style_cells).candidates(db)]
-        hashes = {row_id: json.loads(raw)["hash"] for row_id, raw in db.execute(
-            "SELECT id,result FROM files WHERE kind='midi' AND result IS NOT NULL")}
+    if args.family:
+        # These rows carry their content hash in place of a row id.
+        rows = family_supplement.selection(*args.family)[1]
+        hashes = {row[0]: row[0] for row in rows}
+    else:
+        with sqlite3.connect(args.profiles, timeout=60) as db:
+            rows = [row for row, _ in (vendor_supplement if args.vendor else style_cells).candidates(db)]
+            hashes = {row_id: json.loads(raw)["hash"] for row_id, raw in db.execute(
+                "SELECT id,result FROM files WHERE kind='midi' AND result IS NOT NULL")}
     wanted = [row for row in rows if not (args.root / row[1]).exists()]
     args.root.mkdir(parents=True, exist_ok=True)
     if wanted:

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { isLongAudio } from '@sudobility/music_io';
 import { AUDIO_IMPORT_EXTENSIONS, AUDIO_MIME } from '@sudobility/music_types';
 import { FileImportModal } from '@sudobility/music_ui';
+import { browserFile } from '@/config/musicUiServices';
 
 export type AudioImportDialogProps = {
   open: boolean;
@@ -74,7 +75,7 @@ export function AudioImportDialog({
       accept={ACCEPT}
       fileKind={t('importAudio.fileKind')}
       fileName={file?.name ?? null}
-      onFile={setFile}
+      onFile={(picked) => setFile(browserFile(picked))}
       busy={busy}
       importing={importing}
       busyLabel={t('importAudio.sending')}

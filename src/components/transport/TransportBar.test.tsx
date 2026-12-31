@@ -36,14 +36,17 @@ vi.mock('@/app-library', async (importOriginal) => {
 
 import { PlaybackBus, playbackController } from '@/app-library';
 import { TransportBar as TransportBarImpl } from '@sudobility/music_ui';
-import type { TransportBarProps } from '@sudobility/music_ui';
+import { type TransportBarProps } from '@sudobility/music_ui';
 
 // The library bar requires its controller injected (it no longer defaults to
 // the app-wide singleton). These tests drive the mocked `playbackController`,
 // so default to it here; a test that injects its own still overrides via the
 // spread.
+/** The bar as the web drives it: by `controller` (the RN binding is `transport`). */
+type ControllerDriven = Extract<TransportBarProps, { controller: unknown }>;
+
 function TransportBar(
-  props: Omit<TransportBarProps, 'controller'> & { controller?: TransportBarProps['controller'] },
+  props: Omit<ControllerDriven, 'controller'> & { controller?: ControllerDriven['controller'] },
 ) {
   return <TransportBarImpl controller={playbackController} {...props} />;
 }

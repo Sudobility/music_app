@@ -7,7 +7,8 @@
  * wrong is silent: the request still generates, just as a melodic track.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { render } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { GM_FAMILIES, GM_KITS, GM_FAMILY_LABELS, gmInstrumentsByFamily } from '@/app-library';
 import { getAppStore, initializeAppStore } from '@/app-library';

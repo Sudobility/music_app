@@ -4,7 +4,7 @@ import i18n from 'i18next';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import '@/i18n';
-import { beforeEach } from 'vitest';
+import { beforeAll, beforeEach } from 'vitest';
 import { resetMusicPosition } from '@sudobility/music_types';
 import { installLibraryCopy } from '@/app-library';
 import { libraryCopy } from '@/i18n/library-copy';
@@ -50,6 +50,26 @@ i18n.addResourceBundle(
   true,
   true,
 );
+
+// The library holds no browser code: its platform services (media queries,
+// audio outputs, the dialog focus guard, the import flows' file input, the
+// print page's canvases) are this app's, registered when
+// `@/config/musicUiServices` loads. The app loads it through
+// `@/config/musicUi`; a test that renders a library component without that
+// host needs the services just the same.
+//
+// Loaded in `beforeAll`, not imported above: it imports `@sudobility/music_ui`,
+// and a module this file loaded before the test file's `vi.mock`s were
+// registered would keep the real dependencies (a mocked `music_client` hook
+// would never reach the library's copy).
+//
+// A test file that replaces a whole dependency of the library with a partial
+// mock (`VoiceRecordButton.test.tsx` and `music_editing`) cannot load the
+// library at all, and so renders nothing of it: there the import fails and
+// there is nothing to register for.
+beforeAll(async () => {
+  await import('@/config/musicUiServices').catch(() => undefined);
+});
 
 // Editing lives in music_lib and takes its words from the host, so tests have
 // to install them exactly as `initializeApp` does — otherwise every label and

@@ -179,7 +179,7 @@ def collect(database, supplement=None):
             # A pack with a General MIDI layout counts even when its clips sit on another channel.
             mapped = row.get("kitNotes") or (row.get("alternateKit") and source in gm_packs)
             # A library with a documented layout was measured again with that layout.
-            remapped = supplement.get(row["hash"])
+            remapped = (supplement.get(row["equivalent"]) or {}).get("profiles")
             if not (mapped or remapped) or row["meter"] != "4/4" or use == "fill":
                 continue
             profiles = remapped or (row.get("observations") or {}).get("profiles", {})
@@ -248,7 +248,9 @@ def patterns(grouped, previous):
         paired = [group for group in paired if len(group) >= 3]
         paired_files = [row for group in paired for row in group]
         paired_bars = sum(row["bassBars"] for row in paired_files)
-        if len(paired) >= 2 and len(paired_files) >= 10 and paired_bars >= 32:
+        # One collection can stand alone when it pairs kit and bass in 20 arrangements.
+        single = len(paired) == 1 and len(paired_files) >= 20 and paired_bars >= 200
+        if (len(paired) >= 2 or single) and len(paired_files) >= 10 and paired_bars >= 32:
             shares = [mean(row["pairedAttacks"] / row["bassAttacks"] for row in pack) for pack in paired]
             item["bass"] = dict(files=len(paired_files), bars=paired_bars, packs=len(paired),
                                 alignedPercent=round(100 * median(shares)))

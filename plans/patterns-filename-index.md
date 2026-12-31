@@ -86,16 +86,22 @@ The audit assigns each of the 471 sets with insufficient evidence to the furthes
 
 ### Alternate-channel kits and transitions
 
-The supplemental pass verified the file hashes of 17,205 local clips. It remeasured the Drumkit From Hell bank using the documented kick, snare, and cymbal assignments. The full bank path distinguishes grooves with repeated numbers across folders, and equivalent event sets in mirrored packs count once. Of 897 distinct mapped banks, 166 qualified and 26 yielded distinct groove guidance. These 26 heavy-metal options bring the filename catalog to **86 families** and the overall catalog to **128 measured grooves**. Other alternate-channel libraries still need kit-specific verification. [Drumkit From Hell keyboard layout](https://www.scribd.com/doc/210322995/Drum-Kit-From-Hell)
+The supplemental pass verified the file hashes of 17,205 local clips. It remeasured the Drumkit From Hell bank using the documented kick, snare, and cymbal assignments. The full bank path distinguishes grooves with repeated numbers across folders, and equivalent event sets in mirrored packs count once. Of 897 distinct mapped banks, 166 qualified and 26 yielded distinct groove guidance. These 26 heavy-metal options bring the filename catalog to **86 families** and the overall catalog to **128 measured grooves**. [Drumkit From Hell keyboard layout](https://www.scribd.com/doc/210322995/Drum-Kit-From-Hell)
+
+A later pass read 18 more Toontrack libraries with [their documented layout](patterns-complete-analysis.md#toontrack-libraries-with-the-documented-layout) and rebuilt the catalog from the local archive. Ten more family sets qualified. With the widened categories, the filename catalog now holds **99 families** across 10 genres, 29 of them from the mapped banks.
+
+Fill guidance now counts every labeled fill clip once toward its genre, which is about 4,000 distinct fills. A genre with at least 20 gets the shapes that each hold 15% of its fills, in place of the family estimate. Swing gained fill guidance. The runtime now has 35 options for 13 genres. A fill clip that opens with a bar of groove is counted at its full length, so the two-bar shapes are overstated.
 
 Of the 60 indexed transition sets, 55 fill families supplied usable evidence. In addition, 70 individually labeled intros and 29 endings supplied usable evidence. The runtime groups them into 29 options for 12 genres. The prompts limit fills to planned section changes and use intro and ending guidance only where the form calls for those roles. Each option describes only a broad length and attack density. The local clips do not provide enough evidence for a break profile.
 
 Rebuild the runtime catalog using the full filename index, baseline inventory, and detailed profile database.
 
 ```sh
+# Add --root "$LOCAL_ROOT" when reading from a verified local copy of the collection.
 python3 scripts/midi-corpus/family_supplement.py "$FILENAME_INDEX" "$CORPUS_DB" > "$SUPPLEMENT"
 python3 scripts/midi-corpus/filename_variations.py "$FILENAME_INDEX" "$PROFILE_DB" \
-  --supplement "$SUPPLEMENT" > ../music_api/src/services/generation/filename-grooves.json
+  --supplement "$SUPPLEMENT" --vendor "$VENDOR_SUPPLEMENT" \
+  > ../music_api/src/services/generation/filename-grooves.json
 ```
 
 Keep the supplemental checkpoint local. It includes fingerprints and bank labels used to validate and group clips.

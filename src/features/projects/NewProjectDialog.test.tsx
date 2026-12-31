@@ -6,7 +6,8 @@
  * four-bar quartet costs about four times a four-bar solo to produce.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { render } from '@/test/render';
 import { GENERATE_SCORE_STYLE_PRESETS, styleTempoRange } from '@sudobility/music_types';
 import { GENERATE_SCORE_KEY_FIFTHS_OPTIONS, initializeAppStore } from '@/app-library';
 import type { NewProjectSubmission } from '@/app-library';

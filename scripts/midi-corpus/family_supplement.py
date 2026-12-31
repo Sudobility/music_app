@@ -70,6 +70,9 @@ def inputs(db, families, banks):
                                        if label[1] == purpose and len(family_events[events]) == 1)
         elif style and purpose in {"intro", "ending", "break"}:
             targets[digest].add((None, event, style, purpose))
+        # Every labeled fill also counts once toward its genre's fill shapes.
+        if style and purpose == "fill":
+            targets[digest].add((None, event, style, purpose))
         if (mapped or digest in targets) and (digest not in paths or mapped):
             paths[digest] = path
     return paths, targets
@@ -106,26 +109,42 @@ def transition_catalog(results, targets):
         catalog[style][purpose] = [dict(span=span, density=density, families=count)
                                   for (span, density), count in sorted(options.items())]
     for (style, purpose), clips in sorted(standalone.items()):
-        if len(clips) >= 3:
+        if purpose == "fill":
+            # With enough labeled fills, their common shapes replace the family estimate.
+            shapes = Counter(shape([profile]) for profile in clips.values())
+            floor = max(5, 0.15 * len(clips))
+            options = [dict(span=span, density=density, clips=count)
+                       for (span, density), count in shapes.most_common() if count >= floor]
+            if len(clips) >= 20 and options:
+                catalog[style][purpose] = options
+        elif len(clips) >= 3:
             span, density = shape(clips.values())
             catalog[style][purpose] = [dict(span=span, density=density, clips=len(clips))]
     return dict(catalog)
+
+
+def selection(filename_index, inventory):
+    """The clips to measure, as extractor rows keyed by content hash."""
+    with sqlite3.connect(filename_index) as db:
+        banks = mapped_banks(db)
+        paths, targets = inputs(db, read_families(filename_index), banks)
+    with sqlite3.connect(inventory) as db:
+        root, = db.execute("SELECT value FROM metadata WHERE key='root'").fetchone()
+        by_path = {path: digest for digest, path in paths.items()}
+        rows = [(by_path[path], path, size, mtime, source) for path, size, mtime, source
+                in db.execute("SELECT path,size,mtime,source FROM files WHERE kind='midi' AND available=1")
+                if path in by_path]
+    return root, rows, paths, targets, banks
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filename_index", type=Path)
     parser.add_argument("inventory", type=Path)
+    parser.add_argument("--root", type=Path, help="read from a verified local copy of the collection")
     args = parser.parse_args()
-    with sqlite3.connect(args.filename_index) as db:
-        banks = mapped_banks(db)
-        paths, targets = inputs(db, read_families(args.filename_index), banks)
-    with sqlite3.connect(args.inventory) as db:
-        root, = db.execute("SELECT value FROM metadata WHERE key='root'").fetchone()
-        by_path = {path: (digest, path) for digest, path in paths.items()}
-        rows = [(by_path[path][0], path, size, mtime, source) for path, size, mtime, source
-                in db.execute("SELECT path,size,mtime,source FROM files WHERE kind='midi' AND available=1")
-                if path in by_path]
+    root, rows, paths, targets, banks = selection(args.filename_index, args.inventory)
+    root = args.root or root
     os.environ.update(MOOSIAC_MIDI_PATTERNS="1", MOOSIAC_MIDI_FAMILY_PROFILES="1")
     chunks = [rows[i:i + 128] for i in range(0, len(rows), 128)]
     with ThreadPoolExecutor(max_workers=4) as pool:

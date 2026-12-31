@@ -2,7 +2,7 @@
 
 The [whole-corpus analysis](patterns-complete-analysis.md) supersedes the initial catalog counts below. It documents coverage of every decoded file, the expanded categories, and the patterns available to generation.
 
-The [filename-derived families](patterns-filename-index.md#using-the-index-for-generation) add 86 options across 10 genres, including 26 from the mapped Drumkit From Hell banks. Measured transition guidance also covers fills, intros, and endings. Compatible requests use these families when available.
+The [filename-derived families](patterns-filename-index.md#using-the-index-for-generation) add 99 options across 10 genres, including 29 from the mapped Drumkit From Hell banks. Measured transition guidance also covers fills, intros, and endings. Compatible requests use these families when available.
 
 The generator can choose a measured groove for a 4/4 piece with a drum kit. It chooses once, keeps the groove through retries and sections, and stores its name with the piece so region rewrites can reuse it. An explicit groove choice takes priority. The existing authored grooves cover other styles and meters.
 
@@ -88,3 +88,25 @@ The probe now takes `--style`, `--groove`, `--variant`, and `--runs`. Two eight-
 | Measured samba cell in two-four | 6 of 6, 6 of 6                 | 3, 4                      |
 
 Sixty of 64 checked bars kept their core. The samba pieces came back in 2/4. The salsa parts used cowbell but no conga, bongo, or güiro, because the request named a standard kit. The percussion layers have not been checked bar by bar, the warnings were not reviewed, and no listening test was done.
+
+### Percussion layers, later the same day
+
+The probe now reports, for each layer, how many ordinary bars play the instrument and how many keep every measured attack. `--percussion` adds a second percussion track and `--save` writes each score as MIDI.
+
+The first salsa runs used no conga, bongo, shaker, or güiro. The kit rule lists only kit drums by pitch name and the encoding wants the name, so the layer lines now give each drum's pitch name. A cell without a core also asks for two hand percussion instruments in every bar.
+
+| Salsa cell, one kit track, 3 runs | Bars playing it | Bars keeping every attack |
+| --------------------------------- | --------------: | ------------------------: |
+| Cowbell                           |        17 of 18 |                         9 |
+| Bongo                             |        16 of 18 |                         5 |
+| Conga                             |        16 of 18 |                         3 |
+| Shaker                            |        14 of 18 |                         5 |
+| Güiro                             |        13 of 18 |                         0 |
+
+The instruments now appear in every run. One kit track rarely holds the full figure of each, so the instruction buys presence more than accuracy.
+
+A second percussion track helped samba. In two runs with it, conga kept its attacks in 12 of 12 bars and agogô in 11 of 12. In five runs with one kit track, conga kept them in 5 of 19 bars that played it. The style presets still request one kit track, because a second track changes the quoted credits.
+
+Pop four-beat pulse kept its core in 30 of 30 bars over five more runs, so the earlier miss was noise.
+
+Nineteen audio files are rendered for listening: fourteen previews and five generations. Nobody has listened to them yet. The probes cost 28 cents in total.

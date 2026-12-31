@@ -10,7 +10,8 @@
  * up with it.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { render } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { ScoreContextMenu } from '@sudobility/music_ui';
 import { scoreContextMenuModel } from '@/app-library';

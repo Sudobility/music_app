@@ -6,7 +6,7 @@ import { createAppStore } from '@/app-library';
 import { chordScore, twinkleScore } from '@/app-library';
 import { exportMidi } from '@/app-library';
 import { analyzeMidi } from '@/app-library';
-import { MidiImportWizard as LibMidiImportWizard } from '@sudobility/music_ui';
+import { MidiFileImportWizard as LibMidiImportWizard } from '@sudobility/music_ui';
 import type { ComponentProps } from 'react';
 import { Toasts } from '@sudobility/music_ui';
 import type { EditorStoreApi, MidiImportOptions, MidiImportResult } from '@/app-library';

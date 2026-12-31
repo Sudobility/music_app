@@ -37,7 +37,8 @@ const vendorMode = process.env.MOOSIAC_MIDI_VENDOR_MAPS === '1';
 // Toontrack's extended General MIDI layout keeps the GM kit notes and adds
 // articulations outside them. These are the hi-hat and snare-edge notes from the
 // published Superior Drummer layout (Sound On Sound, February 2009), with C1 as
-// note 36. Only the roles measured here are aliased.
+// note 36. Only the roles measured here are aliased. vendor_supplement.py chooses
+// the libraries whose clips this layout explains.
 const toontrackAliases: Partial<Record<number, number>> = {
   17: 46, // hi-hat open 5
   21: 44, // hi-hat closed pedal
@@ -52,10 +53,6 @@ const toontrackAliases: Partial<Record<number, number>> = {
   64: 42, // hi-hat sequenced hard
   65: 42, // hi-hat sequenced soft
 };
-const usesToontrackLayout = (source: string) =>
-  /^Toontrack\/(?:EZX_|EZD_|N\.Y - AVATAR$)/.test(source) &&
-  source !== 'Toontrack/EZX_DRUMKIT_FROM_HELL' &&
-  source !== 'Toontrack/EZX_LATIN_PERCUSSION';
 
 // General MIDI percussion grouped into the roles a style cell can name.
 const cellRoles: Partial<Record<number, string>> = {};
@@ -362,7 +359,7 @@ function extract(row: Input) {
         }
       : {}),
     ...(fullProfiles ? { roleFeatures: measureTrackRoles(tracks, ppq) } : {}),
-    ...(vendorMode && stableFour && alternateKit.length && usesToontrackLayout(row.source)
+    ...(vendorMode && stableFour && alternateKit.length
       ? {
           vendorObservations: measureKit(
             alternateKit.map((note) => ({

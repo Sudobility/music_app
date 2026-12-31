@@ -1,7 +1,8 @@
 import { commandLabel } from '@/app-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testStoreContext } from '@/app-library';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { render } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { createAppStore } from '@/app-library';
 import { twinkleScore, twoTrackScore } from '@/app-library';

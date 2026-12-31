@@ -2,7 +2,7 @@
 
 Their clips sit on one track outside channel 10, with hi-hat articulations
 outside the General MIDI kit notes. The extractor aliases those notes when
-MOOSIAC_MIDI_VENDOR_MAPS is set. Outputs groove counts keyed by content hash.
+MOOSIAC_MIDI_VENDOR_MAPS is set. Outputs groove observations keyed by event stream.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -12,11 +12,14 @@ from pathlib import Path
 import re
 import sqlite3
 
-from expand_catalog import CATEGORIES, broaden_style
 from run import decode
 
-LAYOUT = re.compile(r"^Toontrack/(?:EZX_|EZD_|N\.Y - AVATAR$)")
-OTHER_LAYOUT = {"Toontrack/EZX_DRUMKIT_FROM_HELL", "Toontrack/EZX_LATIN_PERCUSSION"}
+# Libraries where the layout leaves under 10% of attacks on notes it does not
+# name. Drumkit From Hell keeps its own map. Latin Percussion, Jazz, Twisted Kit
+# and Metalheads put 19% to 74% of their attacks on other notes.
+LAYOUT = re.compile(r"^Toontrack/(?:EZD_POP#ROCK|N\.Y - AVATAR|MONSTER_MIDI_PACK(?:_2)?|EZX_(?:"
+                    r"VINTAGE_ROCK|NASHVILLE|FUNKMASTERS|THE_CLASSIC|METAL!|INDIE_FOLK|METAL_MACHINE|"
+                    r"AMERICANA|POP!|THE_BLUES|CLAUSTROPHOBIC|ROCK_SOLID|ELECTRONIC|COCKTAIL))$")
 
 
 def candidates(db):
@@ -25,15 +28,15 @@ def candidates(db):
         SELECT id,path,size,mtime,source,style,role,result FROM files
         WHERE kind='midi' AND available=1 AND result IS NOT NULL AND source LIKE 'Toontrack/%' ORDER BY path
     """):
-        if not LAYOUT.search(source) or source in OTHER_LAYOUT or use == "fill":
+        if not LAYOUT.search(source):
             continue
         row = json.loads(raw)
         if "error" in row or row.get("kitNotes") or not row.get("alternateKit") or row.get("meter") != "4/4":
             continue
-        if broaden_style(path, style, True) not in CATEGORIES or row["equivalent"] in seen:
+        if row["equivalent"] in seen:
             continue
         seen.add(row["equivalent"])
-        yield (row_id, path, size, mtime, source), row["hash"]
+        yield (row_id, path, size, mtime, source), (row["hash"], row["equivalent"])
 
 
 def main():
@@ -44,7 +47,8 @@ def main():
     with sqlite3.connect(args.profiles, timeout=60) as db:
         root, = db.execute("SELECT value FROM metadata WHERE key='root'").fetchone()
         selected = list(candidates(db))
-    hashes = {row[0]: digest for row, digest in selected}
+    hashes = {row[0]: digest for row, (digest, _) in selected}
+    streams = {row[0]: stream for row, (_, stream) in selected}
     rows = [row for row, _ in selected]
     os.environ.update(MOOSIAC_MIDI_PATTERNS="1", MOOSIAC_MIDI_VENDOR_MAPS="1")
     chunks = [rows[i:i + 128] for i in range(0, len(rows), 128)]
@@ -54,9 +58,9 @@ def main():
             for raw, row_id in batch:
                 result = json.loads(raw)
                 unread += "error" in result
-                measured = (result.get("vendorObservations") or {}).get("profiles")
-                if measured and result.get("hash") == hashes[row_id]:
-                    profiles[hashes[row_id]] = measured
+                measured = result.get("vendorObservations") or {}
+                if measured.get("profiles") and result.get("hash") == hashes[row_id]:
+                    profiles[streams[row_id]] = measured
     print(json.dumps(dict(requested=len(rows), unread=unread, profiles=profiles), separators=(",", ":")))
 
 

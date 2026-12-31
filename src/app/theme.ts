@@ -15,9 +15,9 @@ export {
   getSystemColorScheme,
   prefersReducedMotion,
 } from '@sudobility/music_ui';
-export type { ColorSchemeMode, ResolvedColorScheme } from '@sudobility/music_ui';
+export { type ColorSchemeMode, type ResolvedColorScheme } from '@sudobility/music_ui';
 
-import type { ResolvedColorScheme } from '@sudobility/music_ui';
+import { type ResolvedColorScheme } from '@sudobility/music_ui';
 
 /**
  * Applies a resolved color scheme to the document by toggling the `dark`

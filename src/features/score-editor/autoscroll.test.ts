@@ -3,7 +3,7 @@ import {
   AUTOSCROLL_EDGE_PX,
   AUTOSCROLL_MAX_PX_PER_FRAME,
   autoscrollDelta,
-} from '@/features/score-editor/autoscroll';
+} from '@sudobility/music_ui';
 
 const box = { width: 800, height: 600 };
 

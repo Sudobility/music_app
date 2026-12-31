@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
+import { render } from '@/test/render';
 import type { GenerationJobDetail } from '@sudobility/music_types';
 import type { MusicHookContext } from '@sudobility/music_client';
 import { GeneratedOriginDetails, ProjectOriginPanel } from '@sudobility/music_ui';

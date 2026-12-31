@@ -4,7 +4,7 @@
  * warning copy) and error reporting supplied.
  */
 import type { ComponentProps } from 'react';
-import { MusicXmlImportDialog as LibMusicXmlImportDialog } from '@sudobility/music_ui';
+import { MusicXmlFileImportDialog as LibMusicXmlImportDialog } from '@sudobility/music_ui';
 import { getAppServices } from '@/config/initialize';
 import { libraryCopy } from '@/i18n/library-copy';
 import { reportError } from '@/app-library';

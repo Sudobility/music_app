@@ -35,6 +35,12 @@ const ALLOWED_NON_UI = new Set([
   // to build the player and the audio-export renderer. Neither library depends
   // on the other, so the app is the one place that knows both.
   'src/config/web-player.ts',
+  // The browser's side of `@sudobility/music_ui`: the library is one source
+  // for web and React Native and holds no browser code, so the media queries,
+  // audio outputs, the import flows' `<input type="file">` and the print
+  // page's canvases it needs are registered from here. Platform glue, part of
+  // the composition root, and nothing a second app could share.
+  'src/config/musicUiServices.ts',
   // The design-system theme, configured and its variables injected: part of
   // the composition root, split out so the entry point can load it first.
   'src/config/theme.ts',
@@ -51,16 +57,6 @@ const ALLOWED_NON_UI = new Set([
   // A list of other people's URLs and the i18n keys beside them: page content,
   // and the only thing music-shaped about it is which importer each feeds.
   'src/pages/resource-links.ts',
-  // App layout geometry, which is this app's rather than the canvas's:
-  // a pointer near the edge of a *scroll box* and the per-frame scroll delta
-  // that follows. Canvas geometry — anything that reasons about the drawn
-  // score — belongs to music_drawing instead; see CLAUDE.md.
-  'src/features/score-editor/autoscroll.ts',
-  // The browser's `ScoreCanvasSurface`: a 2D context, a caret <div> moved by
-  // requestAnimationFrame, and a scroll box. It computes no geometry — it
-  // replays what music_drawing's `ScoreCanvas` hands it — and it is the part
-  // that cannot live in a platform-free package, because it touches the DOM.
-  'src/features/score-editor/web-canvas-surface.ts',
   // Which documentation topics have a figure, and where it is served from.
   // This app's own pictures of this app's own screens.
   'src/features/docs/figures.ts',

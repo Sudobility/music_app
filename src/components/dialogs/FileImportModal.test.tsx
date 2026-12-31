@@ -136,7 +136,11 @@ describe('FileImportModal', () => {
 
     await userEvent.upload(input, file);
 
-    expect(props.onFile).toHaveBeenCalledWith(file);
+    // The picked file arrives as the contract's `PickedFile`; this app's
+    // chooser keeps the browser's own `File` on it.
+    expect(props.onFile).toHaveBeenCalledWith(
+      expect.objectContaining({ file, name: 'take-3.mp3' }),
+    );
     expect(input.value).toBe('');
   });
 

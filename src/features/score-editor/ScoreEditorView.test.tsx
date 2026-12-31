@@ -5,7 +5,8 @@ import {
   trackKeyboardRange,
 } from '@sudobility/music_types';
 import { testStoreContext } from '@/app-library';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
+import { render } from '@/test/render';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createAppStore } from '@/app-library';
@@ -122,6 +123,113 @@ function interactionSurface(): HTMLElement {
   return screen.getByTestId('score-editor-canvas');
 }
 
+/**
+ * The full-size sheet: the scrolled content element that carries the layout's
+ * height and width and handles every press. `score-editor-canvas` is a filler
+ * laid over the whole of it (`absolute inset-0`), so events fired at the
+ * filler bubble here; the size lives on this element.
+ */
+function sheet(): HTMLElement {
+  return interactionSurface().parentElement as HTMLElement;
+}
+
+/**
+ * The playback caret: the `caret` layer of the layered canvas. The layer's
+ * box is the caret's clip (its left edge is the right edge of the pinned
+ * track-info gutter, its top and height the current system's); the canvas
+ * inside it is the caret itself, painted once and moved by `transform`.
+ */
+function caretLayer(): { box: HTMLElement; canvas: HTMLCanvasElement } {
+  const box = screen
+    .getByTestId('score-canvas')
+    .querySelector('[data-layer="caret"]') as HTMLElement;
+  return { box, canvas: box.querySelector('canvas') as HTMLCanvasElement };
+}
+
+/** The caret canvas's horizontal translation inside its clip box, in px. */
+function caretTranslateX(): number {
+  const match = /translate\((-?[\d.]+)px/.exec(caretLayer().canvas.style.transform);
+  if (!match) throw new Error(`no translate in "${caretLayer().canvas.style.transform}"`);
+  return Number(match[1]);
+}
+
+/**
+ * The caret's x in content coordinates: the canvas is 2px wide and centred on
+ * the caret, inside a clip box that starts at the gutter's edge, in a view
+ * scrolled by `scrollLeft`.
+ */
+function caretContentX(): number {
+  const { box } = caretLayer();
+  const scrollLeft = screen.getByTestId('score-editor-scroll').scrollLeft;
+  return Number.parseFloat(box.style.left) + caretTranslateX() + 1 + scrollLeft;
+}
+
+/** The recording 2D context the test setup hands the caret's canvas. */
+function caretContext(): { fillStyle: unknown; ops: { method: string }[] } {
+  return caretLayer().canvas.getContext('2d') as unknown as {
+    fillStyle: unknown;
+    ops: { method: string }[];
+  };
+}
+
+/**
+ * Records every scroll the editor asks of the scroll box, in the one shape
+ * the box's own `scrollTo` takes. An animated follow is the box's
+ * `scrollTo({ behavior: 'smooth' })`; an instant one is an assignment to
+ * `scrollTop` (the layered canvas's scroller sets the offset and reports it
+ * itself), recorded here as `{ top, behavior: 'auto' }`.
+ */
+function mockScrollTo(el: HTMLElement) {
+  const spy = vi.fn();
+  Object.defineProperty(el, 'scrollTo', { value: spy, configurable: true, writable: true });
+  let top = el.scrollTop;
+  Object.defineProperty(el, 'scrollTop', {
+    configurable: true,
+    get: () => top,
+    set: (value: number) => {
+      top = value;
+      spy({ top: value, behavior: 'auto' });
+    },
+  });
+  return spy;
+}
+
+/**
+ * Mounts with the scroll box reporting `size`. The layered canvas's scroller
+ * measures its box when it is laid out (and on a resize, which jsdom never
+ * fires), not on a scroll event, so the size has to be there before the
+ * editor mounts; afterwards it stays on the box itself.
+ */
+function withScrollBoxSize<T>(size: { width?: number; height?: number }, mount: () => T): T {
+  const restore: Array<() => void> = [];
+  const stub = (name: 'clientWidth' | 'clientHeight', value: number | undefined) => {
+    if (value === undefined) return;
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
+    Object.defineProperty(Element.prototype, name, {
+      configurable: true,
+      get(this: Element) {
+        return this.getAttribute('data-testid') === 'score-editor-scroll'
+          ? value
+          : (original.get!.call(this) as number);
+      },
+    });
+    restore.push(() => Object.defineProperty(Element.prototype, name, original));
+  };
+  stub('clientWidth', size.width);
+  stub('clientHeight', size.height);
+  try {
+    const mounted = mount();
+    const box = screen.getByTestId('score-editor-scroll');
+    if (size.width !== undefined)
+      Object.defineProperty(box, 'clientWidth', { value: size.width, configurable: true });
+    if (size.height !== undefined)
+      Object.defineProperty(box, 'clientHeight', { value: size.height, configurable: true });
+    return mounted;
+  } finally {
+    for (const undo of restore) undo();
+  }
+}
+
 /** Clicks the interaction surface at the center of `noteId`'s drawn bbox. */
 function clickNote(score: Score, noteId: string, init: MouseEventInit = {}): void {
   const box = referenceRender(score).idToBBox.get(noteId);
@@ -221,7 +329,9 @@ describe('ScoreEditorView', () => {
     const surface = interactionSurface();
     fireEvent.pointerDown(surface, { ...from, button: 0, pointerId: 32 });
     fireEvent.pointerMove(surface, { ...to, pointerId: 32 });
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // On the page, where a real key press arrives: the editor's keys listen
+    // on `document`, which an event dispatched at `window` never reaches.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     fireEvent.pointerUp(surface, { ...to, pointerId: 32 });
     expect(screen.queryByTestId('line-drawing-preview')).not.toBeInTheDocument();
     expect(store.getState().score).toEqual(original);
@@ -607,7 +717,7 @@ describe('ScoreEditorView: readOnly (the published-snapshot page)', () => {
       store.getState().setSelection({ eventIds: [first.id], measureIds: [], trackIds: [] });
     });
 
-    fireEvent.keyDown(window, { key: 'Delete' });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
 
     expect(allNotes(store.getState().score!).length).toBe(before);
   });
@@ -717,12 +827,6 @@ describe('ScoreEditorView: windowed drawing (virtualization)', () => {
 });
 
 describe('ScoreEditorView: playback auto-scroll (spec §7 item 13)', () => {
-  function mockScrollTo(el: HTMLElement) {
-    const spy = vi.fn();
-    Object.defineProperty(el, 'scrollTo', { value: spy, configurable: true, writable: true });
-    return spy;
-  }
-
   /**
    * A score long enough to wrap, in a viewport short enough that following it
    * has to move. Scrolling only happens when the music is not already on
@@ -732,13 +836,13 @@ describe('ScoreEditorView: playback auto-scroll (spec §7 item 13)', () => {
   function playingOffScreen() {
     const store = createAppStore({ context: testStoreContext() });
     store.getState().setScore(stressScore(1, 40));
-    const view = render(<ScoreEditorView store={store} />);
+    // The canvas reads the view's size from the scroll box when it is laid
+    // out; jsdom has no layout, so the box is sized before the editor mounts.
+    const view = withScrollBoxSize({ height: 200 }, () =>
+      render(<ScoreEditorView store={store} />),
+    );
     const box = view.getByTestId('score-editor-scroll');
-    Object.defineProperty(box, 'clientHeight', { value: 200, configurable: true });
     Object.defineProperty(box, 'scrollTop', { value: 0, configurable: true, writable: true });
-    // The canvas reads the view's size from the scroll box's events, as in a
-    // browser; jsdom has no layout to fire one.
-    fireEvent.scroll(box);
     const plan = computeLayout(store.getState().score!, {
       zoom: 1,
       layoutMode: 'page',
@@ -823,6 +927,8 @@ describe('ScoreEditorView: playback auto-scroll (spec §7 item 13)', () => {
     await act(async () => seekTo(tick));
 
     expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'auto' }));
+    expect(scrollToSpy).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }));
+    expect(box.scrollTop).toBeGreaterThan(0);
     vi.unstubAllGlobals();
   });
 });
@@ -854,7 +960,7 @@ describe('playback caret and click-to-seek', () => {
 
   it('shows the caret at the score start (tick 0) before any playback', async () => {
     const store = makeStore();
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
+    render(<ScoreEditorView store={store} />);
     /*
       A frame, because the caret's exact x is not knowable until the canvas has
       drawn: it interpolates between the note positions the renderer records
@@ -871,7 +977,11 @@ describe('playback caret and click-to-seek', () => {
     )!;
     // Positioned by transform, not `left`: animating a layout property forced
     // a layout pass on every update.
-    expect(getByTestId('playback-caret').style.transform).toContain(`translate(${expected.x}px`);
+    // (The caret's x is the layer's translation plus where its clip box
+    // starts; `left`/`top` of the moving canvas stay at the origin.)
+    expect(caretLayer().canvas.style.transform).toContain('translate(');
+    expect(caretContentX()).toBeCloseTo(expected.x, 3);
+    expect(caretLayer().canvas.style.opacity).toBe('1');
   });
 
   it('hides the caret behind the pinned track-info gutter rather than drawing over it', () => {
@@ -886,9 +996,14 @@ describe('playback caret and click-to-seek', () => {
     });
     const store = makeStore();
     const { getByTestId } = render(<ScoreEditorView store={store} />);
-    const caret = getByTestId('playback-caret');
+    const caret = caretLayer();
     const scrollBox = getByTestId('score-editor-scroll');
-    expect(caret.style.visibility).toBe('');
+    // Hidden by a clip, not by `visibility`: the caret's box begins at the
+    // gutter's right edge and hides what overflows it, so the caret shows
+    // only where it lies inside the box.
+    expect(caret.box.style.left).toBe(`${TRACK_INFO_WIDTH}px`);
+    expect(caret.box.style.overflow).toBe('hidden');
+    expect(caretTranslateX()).toBeGreaterThanOrEqual(0);
 
     // Scroll the caret's content position in under the gutter.
     const x = caretPositionForTick(
@@ -906,31 +1021,36 @@ describe('playback caret and click-to-seek', () => {
       scrollBox.dispatchEvent(new Event('scroll'));
     });
 
-    expect(caret.style.visibility).toBe('hidden');
+    // The whole 2px caret now lies left of its box's edge: under the gutter,
+    // and clipped away.
+    expect(caret.box.style.left).toBe(`${TRACK_INFO_WIDTH}px`);
+    expect(caret.box.style.overflow).toBe('hidden');
+    expect(caretTranslateX() + Number.parseFloat(caret.canvas.style.width)).toBeLessThanOrEqual(0);
     vi.unstubAllGlobals();
   });
 
   it('moves the caret as positionTick advances', async () => {
     const store = makeStore();
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
-    const before = getByTestId('playback-caret').style.transform;
+    render(<ScoreEditorView store={store} />);
+    const before = caretLayer().canvas.style.transform;
 
     const m1 = store.getState().score!.tracks[0].measures[1];
     await act(async () => seekTo(m1.startTick + Math.round(m1.durationTicks / 2)));
 
-    expect(getByTestId('playback-caret').style.transform).not.toBe(before);
+    expect(caretLayer().canvas.style.transform).not.toBe(before);
   });
 
   it('never animates a layout property', async () => {
     const store = makeStore();
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
+    render(<ScoreEditorView store={store} />);
     const m1 = store.getState().score!.tracks[0].measures[1];
     await act(async () => seekTo(m1.startTick));
 
     // `left`/`top` stay pinned at the origin; all motion is in the transform.
-    const caret = getByTestId('playback-caret');
+    const caret = caretLayer().canvas;
     expect(caret.style.left).toBe('0px');
     expect(caret.style.top).toBe('0px');
+    expect(caret.style.transform).toContain('translate(');
   });
 
   it('interpolates between engine reports while playing, instead of stepping at 30Hz', async () => {
@@ -938,26 +1058,26 @@ describe('playback caret and click-to-seek', () => {
     // its 30Hz reports arrive in clumps rather than evenly. Without
     // interpolation the caret lurched with them.
     const store = makeStore();
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
+    render(<ScoreEditorView store={store} />);
     const m1 = store.getState().score!.tracks[0].measures[1];
 
     await act(async () => {
       seekTo(m1.startTick);
       setTransport(store, 'playing');
     });
-    const atAnchor = getByTestId('playback-caret').style.transform;
+    const atAnchor = caretLayer().canvas.style.transform;
 
     // No new report — only frames elapsing. The caret must still have moved.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 120));
     });
 
-    expect(getByTestId('playback-caret').style.transform).not.toBe(atAnchor);
+    expect(caretLayer().canvas.style.transform).not.toBe(atAnchor);
   });
 
   it('stops interpolating when playback pauses', async () => {
     const store = makeStore();
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
+    render(<ScoreEditorView store={store} />);
     const m1 = store.getState().score!.tracks[0].measures[1];
     await act(async () => {
       seekTo(m1.startTick);
@@ -965,12 +1085,12 @@ describe('playback caret and click-to-seek', () => {
     });
 
     await act(async () => setTransport(store, 'paused'));
-    const atPause = getByTestId('playback-caret').style.transform;
+    const atPause = caretLayer().canvas.style.transform;
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 120));
     });
 
-    expect(getByTestId('playback-caret').style.transform).toBe(atPause);
+    expect(caretLayer().canvas.style.transform).toBe(atPause);
   });
 
   it('clicking empty space inside a system seeks playback to the clicked tick', () => {
@@ -1019,7 +1139,8 @@ describe('playback caret and click-to-seek', () => {
       const at500 = computeLayout(score, { ...opts, width: 500 }).totalHeight;
       const at900 = computeLayout(score, { ...opts, width: 900 }).totalHeight;
       expect(at500).not.toBe(at900); // precondition: the two widths wrap differently
-      expect(interactionSurface().style.height).toBe(`${Math.max(at500, 400)}px`);
+      // The height is the sheet's (the filler over it has no size of its own).
+      expect(sheet().style.height).toBe(`${Math.max(at500, 400)}px`);
     } finally {
       widthSpy.mockRestore();
     }
@@ -1043,7 +1164,13 @@ describe('ScoreEditorView: continuous-mode horizontal scrolling', () => {
     const store = makeStore();
     render(<ScoreEditorView store={store} />);
     const canvas = screen.getByTestId('score-canvas');
-    expect(canvas.closest('[data-testid="score-editor-canvas"]')).not.toBeNull();
+    // The interaction element is the sheet (`score-editor-canvas` is the
+    // filler laid over it): the canvases' sticky anchor is inside the sheet,
+    // which is the scroll box's full-size content.
+    expect(sheet().contains(canvas)).toBe(true);
+    expect(sheet().parentElement).toBe(screen.getByTestId('score-editor-scroll'));
+    expect((canvas.parentElement as HTMLElement).style.position).toBe('sticky');
+    expect(sheet().style.minWidth).toBe('100%');
   });
 
   it('gives the spacer the full continuous-layout width so the box scrolls horizontally', () => {
@@ -1058,7 +1185,9 @@ describe('ScoreEditorView: continuous-mode horizontal scrolling', () => {
       theme: THEME,
     });
     expect(plan.totalWidth).toBeGreaterThan(900); // precondition: wider than any viewport
-    expect(interactionSurface().style.minWidth).toBe(`${plan.totalWidth}px`);
+    // The sheet is the layout's full width (never narrower than the box).
+    expect(sheet().style.width).toBe(`${plan.totalWidth}px`);
+    expect(sheet().style.minWidth).toBe('100%');
   });
 
   it('windows the draw horizontally from scrollLeft and redraws on horizontal scroll', () => {
@@ -1488,6 +1617,50 @@ describe('right-click selects what is under it, then opens the menu', () => {
     expect(store.getState().selection.measureIds).toEqual(ids);
     expect(within(menu()!).getByText('Bars')).toBeInTheDocument();
   });
+
+  it('a right click elsewhere while it is open reopens it there, on the new object', () => {
+    const store = makeStore();
+    render(<ScoreEditorView store={store} />);
+    const score = store.getState().score!;
+    const note = allNotes(score)[0];
+    const at = center(referenceRender(score).idToBBox.get(note.id)!);
+    // A browser's right click: the press, then the context-menu event.
+    const rightClick = (point: { clientX: number; clientY: number }) => {
+      fireEvent.pointerDown(interactionSurface(), { ...point, button: 2, pointerId: 1 });
+      fireEvent.pointerUp(interactionSurface(), { ...point, button: 2, pointerId: 1 });
+      fireEvent.contextMenu(interactionSurface(), { ...point, button: 2 });
+    };
+
+    rightClick(gutterPoint(score, 1));
+    expect(within(menu()!).getByText('Bar')).toBeInTheDocument();
+
+    rightClick(at);
+    // One menu, at the new point, about what is under it now.
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(menu()!.style.left).toBe(`${at.clientX}px`);
+    expect(menu()!.style.top).toBe(`${at.clientY}px`);
+    expect(store.getState().selection.eventIds).toContain(note.id);
+    expect(within(menu()!).getByText('Note')).toBeInTheDocument();
+  });
+
+  it('a click elsewhere while it is open closes it and still lands on the score', () => {
+    const store = makeStore();
+    render(<ScoreEditorView store={store} />);
+    const score = store.getState().score!;
+    const note = allNotes(score)[0];
+    const at = center(referenceRender(score).idToBBox.get(note.id)!);
+
+    fireEvent.contextMenu(interactionSurface(), gutterPoint(score, 1));
+    expect(menu()).toBeInTheDocument();
+    // The layer the menu floats on takes no press: the score under it does.
+    expect((menu()!.parentElement as HTMLElement).style.pointerEvents).toBe('none');
+
+    fireEvent.pointerDown(interactionSurface(), { ...at, button: 0, pointerId: 1 });
+    expect(menu()).not.toBeInTheDocument();
+    fireEvent.pointerUp(interactionSurface(), { ...at, button: 0, pointerId: 1 });
+    fireEvent.click(interactionSurface(), at);
+    expect(store.getState().selection.eventIds).toEqual([note.id]);
+  });
 });
 
 describe('drag a selected note to change its pitch', () => {
@@ -1608,6 +1781,40 @@ describe('drag a selected note to change its pitch', () => {
   });
 });
 
+describe('the dev / e2e introspection handle', () => {
+  type Handle = {
+    result: { idToBBox: Map<string, BBox> } | null;
+    scrollBox: HTMLElement | null;
+    seek: (tick: number) => void;
+  };
+  const handle = () => (window as unknown as { __scoresmith?: Handle }).__scoresmith;
+
+  it('publishes window.__scoresmith while the editor is mounted, and takes it away after', async () => {
+    // The end-to-end tests have no per-glyph DOM to query: they turn note ids
+    // into click coordinates through this handle, scroll its box and move the
+    // playhead with it. The gate (`import.meta.env.DEV` / `VITE_E2E`) is this
+    // app's; vitest runs as a development build.
+    const store = makeStore();
+    const view = render(<ScoreEditorView store={store} />);
+    await flushRepaintFrame();
+
+    const published = handle();
+    expect(published).toBeDefined();
+    const first = allNotes(store.getState().score!)[0];
+    expect(published!.result?.idToBBox.get(first.id)).toEqual(
+      referenceRender(store.getState().score!).idToBBox.get(first.id),
+    );
+    expect(published!.scrollBox).toBe(screen.getByTestId('score-editor-scroll'));
+
+    const m1 = store.getState().score!.tracks[0].measures[1];
+    act(() => published!.seek(m1.startTick));
+    expect(getMusicPosition().reportedTick).toBe(m1.startTick);
+
+    view.unmount();
+    expect(handle()).toBeUndefined();
+  });
+});
+
 describe('following the OS colour scheme', () => {
   it('redraws in the dark theme when the OS flips while the app is set to system', () => {
     // VexFlow paints literal colours, so the Tailwind `dark` class on <html>
@@ -1627,15 +1834,21 @@ describe('following the OS colour scheme', () => {
       const store = makeStore();
       act(() => store.getState().setThemeMode('system'));
       render(<ScoreEditorView store={store} />);
-      const caret = screen.getByTestId('playback-caret');
-      expect(caret).toHaveStyle({ backgroundColor: LIGHT_RENDER_THEME.caret });
+      // The caret's colour is painted into its layer, not a style: read the
+      // fill the layer's context was last given, and that it filled with it.
+      const caret = caretContext();
+      const fills = () => caret.ops.filter((op) => op.method === 'fillRect').length;
+      expect(fills()).toBeGreaterThan(0);
+      expect(caret.fillStyle).toBe(LIGHT_RENDER_THEME.caret);
+      const before = fills();
 
       act(() => {
         media.matches = true;
         for (const listener of listeners) listener();
       });
 
-      expect(caret).toHaveStyle({ backgroundColor: DARK_RENDER_THEME.caret });
+      expect(caret.fillStyle).toBe(DARK_RENDER_THEME.caret);
+      expect(fills()).toBeGreaterThan(before);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -1791,15 +2004,18 @@ describe('ScoreEditorView: following playback never cancels its own smooth scrol
     // so the sheet crept a little and then stopped following the music.
     const store = createAppStore({ context: testStoreContext() });
     store.getState().setScore(stressScore(1, 40));
-    const { getByTestId } = render(<ScoreEditorView store={store} />);
+    // Sized before the editor mounts: the canvas learns the view's size from
+    // the scroll box when it is laid out; jsdom has no layout to do it.
+    const { getByTestId } = withScrollBoxSize(
+      { height: 5000, width: 1200 }, // whole score visible
+      () => render(<ScoreEditorView store={store} />),
+    );
 
     const box = getByTestId('score-editor-scroll');
-    Object.defineProperty(box, 'clientHeight', { value: 5000, configurable: true }); // whole score visible
-    Object.defineProperty(box, 'clientWidth', { value: 1200, configurable: true });
     Object.defineProperty(box, 'scrollTop', { value: 0, configurable: true, writable: true });
     Object.defineProperty(box, 'scrollLeft', { value: 0, configurable: true, writable: true });
-    const scrollTo = vi.fn();
-    Object.defineProperty(box, 'scrollTo', { value: scrollTo, configurable: true, writable: true });
+    // Animated or instant: either would be a scroll.
+    const scrollTo = mockScrollTo(box);
     // The canvas learns the view's size and scroll from the scroll box's own
     // events, as it does in a browser; jsdom has no layout to fire one.
     fireEvent.scroll(box);

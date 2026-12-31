@@ -10,7 +10,7 @@ import type { NoteEvent } from '@sudobility/music_types';
 import { isNoteEvent } from '@sudobility/music_types';
 import { useEditorShortcuts } from '@sudobility/music_ui';
 import type { EditorStoreApi } from '@/app-library';
-import type { PlaybackToggle } from '@sudobility/music_ui';
+import { type PlaybackToggle } from '@sudobility/music_ui';
 
 // useEditorShortcuts defaults its `controller` param to the app-wide
 // `playbackController` singleton, which eagerly constructs a real Tone.js

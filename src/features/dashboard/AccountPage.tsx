@@ -189,7 +189,7 @@ export function AccountPage({ prepare = prepareAvatar }: AccountPageProps) {
               onClick={() => fileInput.current?.click()}
               // The input above carries the name; this is the same control
               // to somebody not looking at it.
-              aria-hidden="true"
+              aria-hidden
               tabIndex={-1}
             >
               {t('account.choosePicture')}

@@ -42,7 +42,9 @@ def read_families(database):
     return families
 
 
-def read_profiles(database, needed):
+def read_profiles(database, needed, vendor=None):
+    """Read 4/4 kit observations. `vendor` holds libraries measured with a documented layout."""
+    vendor = vendor or {}
     profiles = {}
     with sqlite3.connect(database) as db:
         for raw, in db.execute("""
@@ -52,8 +54,12 @@ def read_profiles(database, needed):
             result = json.loads(raw)
             digest = result.get("hash")
             if digest in needed and digest not in profiles:
-                if result.get("meter") == "4/4" and not result.get("meterConflict") and result.get("kitNotes"):
+                if result.get("meter") != "4/4" or result.get("meterConflict"):
+                    continue
+                if result.get("kitNotes"):
                     profiles[digest] = result.get("observations") or {}
+                elif result.get("equivalent") in vendor:
+                    profiles[digest] = vendor[result["equivalent"]]
     return profiles
 
 
@@ -197,13 +203,36 @@ def main():
     parser.add_argument("filename_index", type=Path)
     parser.add_argument("profiles", type=Path)
     parser.add_argument("--supplement", type=Path)
+    parser.add_argument("--vendor", type=Path, help="vendor_supplement.py output")
+    parser.add_argument("--previous", type=Path, help="catalog whose mapped banks and transitions to keep")
     args = parser.parse_args()
     families = read_families(args.filename_index)
     needed = {row[1] for aliases in families.values() for rows in aliases.values() for row in rows}
     supplement = json.loads(args.supplement.read_text()) if args.supplement else {}
-    catalog = compile_catalog(families, read_profiles(args.profiles, needed), supplement.get("mapped"), supplement.get("banks"))
+    vendor = json.loads(args.vendor.read_text())["profiles"] if args.vendor else None
+    catalog = compile_catalog(families, read_profiles(args.profiles, needed, vendor), supplement.get("mapped"), supplement.get("banks"))
     if args.supplement:
         catalog["transitions"] = supplement["transitions"]
+    elif args.previous:
+        # The mapped banks and transitions need the local clips. Without them,
+        # carry those parts over from the previous catalog unchanged.
+        previous = json.loads(args.previous.read_text())
+        names = {p["name"] for patterns in catalog["genres"].values() for p in patterns}
+        guidance = {(style, json.dumps([p["category"], p["optional"]], sort_keys=True))
+                    for style, patterns in catalog["genres"].items() for p in patterns}
+        for style, patterns in previous["genres"].items():
+            for pattern in patterns:
+                key = (style, json.dumps([pattern["category"], pattern["optional"]], sort_keys=True))
+                if pattern["name"] not in names and key not in guidance:
+                    catalog["genres"].setdefault(style, []).append(pattern)
+                    catalog["coverage"]["integrated"] += 1
+            if style in catalog["genres"]:
+                catalog["genres"][style].sort(key=lambda pattern: pattern["name"])
+        catalog["genres"] = dict(sorted(catalog["genres"].items()))
+        for key in ("mappedBanks", "mappedIntegrated"):
+            if key in previous["coverage"]:
+                catalog["coverage"][key] = previous["coverage"][key]
+        catalog["transitions"] = previous["transitions"]
     print(json.dumps(catalog, indent=2))
 
 

@@ -97,15 +97,38 @@ function setTransport(store: AppStore, state: 'playing' | 'stopped'): void {
 
 /**
  * The editor over a stub scroll box: a 900x300 view whose `scrollTop` is a
- * plain number. `scrollTo` is supplied per test, and every scroll it makes
- * fires the box's `scroll` event, as a browser does — that event is how the
- * canvas learns where the view is.
+ * plain number. `scrollTo` is supplied per test and is told of every scroll
+ * the editor makes: an animated follow arrives as the box's own
+ * `scrollTo({ behavior: 'smooth' })`, after which the box fires its `scroll`
+ * event, as a browser does — that event is how the canvas learns where the
+ * view is; a jump arrives as an assignment to `scrollTop` (the layered
+ * canvas's scroller assigns the offset and reports it itself), handed to the
+ * same callback as `behavior: 'auto'`.
+ *
+ * The box's size is stubbed before the editor mounts: the scroller measures
+ * its box when it is laid out (and on a resize), not on a scroll event.
  */
 function renderEditor(
   store: AppStore,
   scrollTo: (opts: { top: number; behavior?: string }, current: number) => number,
 ) {
+  const sized = (name: 'clientHeight' | 'clientWidth', size: number) => {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
+    Object.defineProperty(Element.prototype, name, {
+      configurable: true,
+      get(this: Element) {
+        return this.getAttribute('data-testid') === 'score-editor-scroll'
+          ? size
+          : (original.get!.call(this) as number);
+      },
+    });
+    return () => Object.defineProperty(Element.prototype, name, original);
+  };
+  const restoreHeight = sized('clientHeight', 300);
+  const restoreWidth = sized('clientWidth', 900);
   const view = render(<ScoreEditorView store={store} />);
+  restoreHeight();
+  restoreWidth();
   const box = view.getByTestId('score-editor-scroll');
   Object.defineProperty(box, 'clientHeight', { value: 300, configurable: true });
   Object.defineProperty(box, 'clientWidth', { value: 900, configurable: true });
@@ -113,11 +136,11 @@ function renderEditor(
   Object.defineProperty(box, 'scrollTop', {
     get: () => scrollTop,
     set: (v: number) => {
-      scrollTop = v;
+      scrollTop = scrollTo({ top: v, behavior: 'auto' }, scrollTop);
     },
     configurable: true,
   });
-  Object.defineProperty(box, 'scrollLeft', { value: 0, configurable: true });
+  Object.defineProperty(box, 'scrollLeft', { value: 0, writable: true, configurable: true });
   box.scrollTo = ((opts: { top: number; behavior?: string }) => {
     scrollTop = scrollTo(opts, scrollTop);
     fireEvent.scroll(box);
