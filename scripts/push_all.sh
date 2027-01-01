@@ -41,7 +41,6 @@ PROJECTS=(
     # After music_types (which it peer-depends on) and before music_api (which
     # depends on it). It needs its own wait for the same reason music_types
     # does: music_api resolves it from npm, so the publish has to land first.
-    "../music_spatial_core:0"
     # The canvas renderer. After music_types (its only peer) and before
     # music_lib, which re-exports it.
     "../music_synth:0"
@@ -55,7 +54,6 @@ PROJECTS=(
     # it. Its own wait for the same reason music_codecs has one: the packages
     # after it resolve it from npm, so the publish has to land first.
     "../music_spatial:0"
-    "../music_spatial_rn:0"
     "../music_sample_engine:0"
     # The editing engine: the editing store and every operation that changes a
     # score. Its only peer is music_types, so it could go almost anywhere up
@@ -71,7 +69,6 @@ PROJECTS=(
     # on. Under the poll the number costs nothing when CI is quick.
     "../music_lib:60"
     "../music_ui:0"
-    "../music_ui_rn:60"
     # The native app, last: it depends on the whole chain above and nothing
     # depends on it. `private: true`, so nothing is published to npm — this
     # entry exists to version, commit and push it like every other repo.

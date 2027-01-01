@@ -12,8 +12,8 @@ export default defineConfig({
     // but a local `bun link` during cross-repo development exposes music_lib's
     // own dev-installed react/zustand — two React instances then break every
     // hook ("Cannot read properties of null (reading 'useCallback')").
-    // `three` joins the list for the same reason: `@sudobility/music_spatial`/
-    // `music_spatial_core` bring their own dev-installed `three` too, and
+    // `three` joins the list for the same reason: `@sudobility/music_spatial`
+    // (and its `/core`) brings its own dev-installed `three` too, and
     // `@react-three/fiber` breaks the same way on two instances of it.
     dedupe: [
       'react',
@@ -162,9 +162,9 @@ export default defineConfig({
     // consumables_pages needs no entry: it is Vite-bundled like entity_pages,
     // so its output has no relative imports at all.
     //
-    // music_spatial (matches music_spatial_core too, as a substring) is the
-    // extensionless-relative-import case again -- it and music_spatial_core
-    // share music_editing's own tsc/tsconfig conventions, extensionless
+    // music_spatial (its `/core` subpath included) is the
+    // extensionless-relative-import case again -- it
+    // shares music_editing's own tsc/tsconfig conventions, extensionless
     // relative imports included, and hit the identical
     // "Cannot find module '.../dist/SpatialView'" failure without this.
     server: {
