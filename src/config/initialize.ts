@@ -28,10 +28,7 @@ import { ConsumablesApiClient, initializeConsumables } from '@sudobility/consuma
 import type { ConsumablesAdapter } from '@sudobility/consumables_client';
 import { ResourcesApiClient, initializeResources } from '@sudobility/resources_client';
 import { EntityClient } from '@sudobility/entity_client';
-import {
-  configureConsumablesWebAdapter,
-  createConsumablesWebAdapter,
-} from '@sudobility/consumables_pages';
+import { configureCreditPayments, createCreditAdapter } from '@sudobility/consumables_pages';
 // The theme is configured by its own module, imported first by `main.tsx`;
 // imported here too so nothing that loads this module can precede it.
 import '@/config/theme';
@@ -282,6 +279,18 @@ function unconfiguredPurchasing(): ConsumablesAdapter {
 }
 
 /**
+ * The purchasing half of credits: RevenueCat Web Billing through the shared
+ * payment layer when the build has a key, the stub above when it has none.
+ * The key is the web's; the layer picks the store from the platform, so no
+ * store or SDK is named here.
+ */
+export function creditPurchasing(revenueCatKey: string | undefined): ConsumablesAdapter {
+  if (!revenueCatKey) return unconfiguredPurchasing();
+  configureCreditPayments({ keys: { web: revenueCatKey } });
+  return createCreditAdapter();
+}
+
+/**
  * e2e auth shim (VITE_E2E=1, dev server only): "signed in" as a fixed test
  * user whose bearer token is music_api's TEST_AUTH_BYPASS_TOKEN. Lets
  * Playwright drive the full authenticated flow without Firebase.
@@ -433,7 +442,6 @@ export function initializeApp(): AppServices {
   const revenueCatKey = CONSTANTS.DEV_MODE
     ? import.meta.env.VITE_REVENUECAT_API_KEY_SANDBOX
     : import.meta.env.VITE_REVENUECAT_API_KEY;
-  if (revenueCatKey) configureConsumablesWebAdapter(revenueCatKey);
   const consumablesApiClient = new ConsumablesApiClient({
     baseUrl,
     networkClient: authenticatedNetworkClient,
@@ -441,7 +449,7 @@ export function initializeApp(): AppServices {
     checkoutPath: '/checkout',
   });
   initializeConsumables({
-    adapter: revenueCatKey ? createConsumablesWebAdapter() : unconfiguredPurchasing(),
+    adapter: creditPurchasing(revenueCatKey),
     apiClient: consumablesApiClient,
   });
   // Resources catalog (public, read-only). It hits this app's own

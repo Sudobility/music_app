@@ -57,6 +57,9 @@ const DashboardPage = lazy(() =>
 const CreditsPage = lazy(() =>
   import('@/features/credits/CreditsPage').then((m) => ({ default: m.CreditsPage })),
 );
+const CheckoutPage = lazy(() =>
+  import('@/features/credits/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
+);
 const CreditsHistoryPage = lazy(() =>
   import('@/features/credits/CreditsHistoryPage').then((m) => ({
     default: m.CreditsHistoryPage,
@@ -354,6 +357,13 @@ export function AppRoutes({ store = useAppStore }: AppRouterProps) {
               whole-page scroll.
             */}
               <Route path="p/:publicId" element={<PublishedView />} />
+
+              {/*
+              Where the Windows app sends a buyer. Public on purpose: it only
+              forwards to `credits` with the same query, and that route asks
+              for the account.
+            */}
+              <Route path="checkout" element={<CheckoutPage />} />
 
               {/* Needs an account. */}
               <Route

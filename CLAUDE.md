@@ -203,6 +203,12 @@ colours) is `music_drawing`'s (two apps draw the same score); a scroll container
   `music_lib`'s `newProjectCreditState` (both apps call it); a 402 opens the paywall
   (`CreditPaywallDialog`, the one non-`FormModal` modal), not a toast, and deletes the empty
   project it created. Site admins are never gated. `CreditBadge` is its own subscriber.
+- **Purchasing is `@sudobility/consumables_pages` → `@sudobility/payments`** (`creditPurchasing`
+  in `src/config/initialize.ts`: `configureCreditPayments({ keys: { web } })` +
+  `createCreditAdapter()`; no key = the stub). **`/:lang/checkout`** (`CheckoutPage`) is where
+  the Windows app sends buyers: it forwards its query to `/:lang/credits`, whose `CreditsPage`
+  applies `?workspace=` (also the older Windows link, keep it) and whose store outlines
+  `package`. Nothing is bought on arrival.
 - **The URL names the language** (`/:lang/…`); the `language` pref answers only a bare `/`
   (`preferredLanguage`). The redirect reads the pref from storage, not the store.
 - **No app-wide auth gate**: each gated page is wrapped in `ProtectedRoute`; published links
